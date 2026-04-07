@@ -4,13 +4,7 @@
 function loadKanban() {
   const el = $('kanban-content');
   el.innerHTML = loadHtml();
-  google.script.run
-    .withSuccessHandler(r => {
-      if (r.error) { el.innerHTML = errHtml(r.error); return; }
-      renderKanban(r.colunas || [], el);
-    })
-    .withFailureHandler(e => { el.innerHTML = errHtml(e.message); })
-    .getPageData(APP.token, 'kanban', {});
+  gsd('kanban', {}, r => renderKanban(r.colunas || [], el));
 }
 
 function renderKanban(cols, el) {
@@ -40,13 +34,7 @@ function renderKanban(cols, el) {
 function loadGantt() {
   const el = $('gantt-content');
   el.innerHTML = loadHtml();
-  google.script.run
-    .withSuccessHandler(r => {
-      if (r.error) { el.innerHTML = errHtml(r.error); return; }
-      renderGantt(r.obras || [], el);
-    })
-    .withFailureHandler(e => { el.innerHTML = errHtml(e.message); })
-    .getPageData(APP.token, 'gantt', {});
+  gsd('gantt', {}, r => renderGantt(r.obras || [], el));
 }
 
 function renderGantt(obras, el) {
@@ -107,13 +95,7 @@ function renderGantt(obras, el) {
 function loadPlanilha() {
   const el = $('planilha-content');
   el.innerHTML = loadHtml();
-  google.script.run
-    .withSuccessHandler(r => {
-      if (r.error) { el.innerHTML = errHtml(r.error); return; }
-      renderPlanilha(r.rows || [], el);
-    })
-    .withFailureHandler(e => { el.innerHTML = errHtml(e.message); })
-    .getPageData(APP.token, 'planilha', {});
+  gsd('planilha', {}, r => renderPlanilha(r.rows || [], el));
 }
 
 function renderPlanilha(rows, el) {
@@ -142,13 +124,7 @@ function renderPlanilha(rows, el) {
 function loadPortal() {
   const el = $('portal-content');
   el.innerHTML = loadHtml();
-  google.script.run
-    .withSuccessHandler(r => {
-      if (r.error) { el.innerHTML = errHtml(r.error); return; }
-      renderPortal(r.pendentes || [], el);
-    })
-    .withFailureHandler(e => { el.innerHTML = errHtml(e.message); })
-    .getPageData(APP.token, 'portal', {});
+  gsd('portal', {}, r => renderPortal(r.pendentes || [], el));
 }
 
 function renderPortal(pendentes, el) {

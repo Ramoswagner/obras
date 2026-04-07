@@ -4,13 +4,7 @@
 function loadObras() {
   const el = $('obras-content');
   el.innerHTML = loadHtml();
-  google.script.run
-    .withSuccessHandler(r => {
-      if (r.error) { el.innerHTML = errHtml(r.error); return; }
-      renderObras(r.obras || [], el);
-    })
-    .withFailureHandler(e => { el.innerHTML = errHtml(e.message); })
-    .getPageData(APP.token, 'obras_list', {});
+  gsd('obras_list', {}, r => renderObras(r.obras || [], el));
 }
 
 // MELHORIA: estado de filtros persistido em APP
