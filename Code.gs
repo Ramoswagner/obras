@@ -68,17 +68,16 @@ function setupAdmin(email, senha) {
 }
 
 function getPageData(token, page, params) {
-  const user=_sess(token);
-  if(!user) return {error:'Sessão expirada. Faça login novamente.', code:'AUTH_EXPIRED'};
-  params=params||{};
-
-  // MELHORIA: modo de manutenção
-  const cfg=_getCfg();
-  if(cfg.modoManutencao==='true'&&user.perfil!=='admin') {
-    return {error:cfg.msgManutencao||'Sistema em manutenção.', code:'MAINTENANCE'};
-  }
-
   try {
+    const user=_sess(token);
+    if(!user) return {error:'Sessão expirada. Faça login novamente.', code:'AUTH_EXPIRED'};
+    params=params||{};
+
+    const cfg=_getCfg();
+    if(cfg.modoManutencao==='true'&&user.perfil!=='admin') {
+      return {error:cfg.msgManutencao||'Sistema em manutenção.', code:'MAINTENANCE'};
+    }
+
     switch(page){
       case 'init_data':     return _pInit(user);
       case 'obras_list':    return _pObras(user);
