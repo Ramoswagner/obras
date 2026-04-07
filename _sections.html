@@ -1,0 +1,102 @@
+<div class="content" id="contentArea">
+
+      <!-- DASHBOARD -->
+      <div class="sec active" id="sec-dashboard">
+        <div class="tab-bar">
+          <button class="tab-btn active" onclick="dashTab('geral',this)">Visão Geral</button>
+          <button class="tab-btn" onclick="dashTab('obra',this)">Por Obra</button>
+        </div>
+        <div class="tab-content active" id="tab-dash-geral">
+          <div id="dash-kpis" class="grid-5" style="margin-bottom:18px"></div>
+          <div class="grid-2" style="margin-bottom:18px">
+            <div class="card">
+              <div class="card-header"><div class="card-title">Conclusões por Mês</div></div>
+              <div class="card-body"><div class="chart-container"><canvas id="chartMeses"></canvas></div></div>
+            </div>
+            <div class="card">
+              <div class="card-header"><div class="card-title">Alertas Críticos</div><span class="badge b-danger" id="alertCount">0</span></div>
+              <div id="dash-alertas" style="max-height:260px;overflow-y:auto"></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header"><div class="card-title">Resumo por Obra</div></div>
+            <div id="dash-obras-table" class="tbl-wrap"></div>
+          </div>
+        </div>
+        <div class="tab-content" id="tab-dash-obra">
+          <div class="fg">
+            <label class="fl">Selecionar Obra</label>
+            <select class="fc" id="dashObraSelect" onchange="loadDashObra(this.value)" style="max-width:360px">
+              <option value="">— Selecione uma obra —</option>
+            </select>
+          </div>
+          <div id="dash-obra-detail"><div class="empty-state"><div class="empty-icon">🏗️</div><div class="empty-txt">Selecione uma obra acima</div></div></div>
+        </div>
+      </div>
+
+      <!-- OBRAS -->
+      <div class="sec" id="sec-obras">
+        <div id="obras-content" class="card"><div class="loading-state"><div class="spinner"></div></div></div>
+      </div>
+
+      <!-- KANBAN -->
+      <div class="sec" id="sec-kanban">
+        <div id="kanban-content"><div class="loading-state"><div class="spinner"></div></div></div>
+      </div>
+
+      <!-- GANTT -->
+      <div class="sec" id="sec-gantt">
+        <div id="gantt-content"><div class="loading-state"><div class="spinner"></div></div></div>
+      </div>
+
+      <!-- PLANILHA -->
+      <div class="sec" id="sec-planilha">
+        <div id="planilha-content" class="card"><div class="loading-state"><div class="spinner"></div></div></div>
+      </div>
+
+      <!-- PORTAL -->
+      <div class="sec" id="sec-portal">
+        <div id="portal-content"><div class="loading-state"><div class="spinner"></div></div></div>
+      </div>
+
+      <!-- APROVAÇÕES -->
+      <div class="sec" id="sec-aprovacoes">
+        <div id="aprov-content" class="card"><div class="loading-state"><div class="spinner"></div></div></div>
+      </div>
+
+      <!-- OCORRÊNCIAS -->
+      <div class="sec" id="sec-ocorrencias">
+        <div id="ocorr-content" class="card"><div class="loading-state"><div class="spinner"></div></div></div>
+      </div>
+
+      <!-- HISTÓRICO -->
+      <div class="sec" id="sec-historico">
+        <div id="hist-content" class="card"><div class="loading-state"><div class="spinner"></div></div></div>
+      </div>
+
+      <!-- AUDITORIA -->
+      <div class="sec" id="sec-audit">
+        <div id="audit-content" class="card"><div class="loading-state"><div class="spinner"></div></div></div>
+      </div>
+
+      <!-- ETAPAS -->
+      <div class="sec" id="sec-etapas">
+        <div id="etapas-content" class="card"><div class="loading-state"><div class="spinner"></div></div></div>
+      </div>
+
+      <!-- SETORES -->
+      <div class="sec" id="sec-setores">
+        <div id="setores-content" class="card"><div class="loading-state"><div class="spinner"></div></div></div>
+      </div>
+
+      <!-- USUÁRIOS -->
+      <div class="sec" id="sec-usuarios">
+        <div id="usuarios-content" class="card"><div class="loading-state"><div class="spinner"></div></div></div>
+      </div>
+
+      <!-- CONFIG -->
+      <div class="sec" id="sec-config">
+        <div id="config-content"><div class="loading-state"><div class="spinner"></div></div></div>
+      </div>
+
+    </div><!-- /content -->

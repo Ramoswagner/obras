@@ -1,0 +1,128 @@
+<script>
+// AUTH
+// =============================================
+function doLogin() {
+  const email = $('loginEmail').value.trim();
+  const senha = $('loginSenha').value;
+  if (!email || !senha) { $('loginErr').textContent = 'Preencha todos os campos.'; return; }
+  const btn = $('btnLogin');
+  btn.textContent = 'Entrando...'; btn.disabled = true;
+  $('loginErr').textContent = '';
+  google.script.run
+    .withSuccessHandler(r => {
+      btn.textContent = 'Entrar'; btn.disabled = false;
+      if (!r.success) { $('loginErr').textContent = r.message; return; }
+      APP.token = r.token; APP.user = r.user;
+      // MELHORIA: persistir token em sessionStorage (expira ao fechar aba)
+      try { sessionStorage.setItem('hb_token', r.token); sessionStorage.setItem('hb_user', JSON.stringify(r.user)); } catch(_) {}
+      $('loginScreen').classList.add('hidden');
+      $('appLayout').classList.remove('hidden');
+      initApp();
+    })
+    .withFailureHandler(e => {
+      btn.textContent = 'Entrar'; btn.disabled = false;
+      $('loginErr').textContent = 'Erro de comunicação: ' + (e.message || '');
+    })
+    .login(email, senha);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  $('loginSenha').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+  $('loginEmail').addEventListener('keydown', e => { if (e.key === 'Enter') $('loginSenha').focus(); });
+});
+
+function doLogout() {
+  if (APP.token) google.script.run.logout(APP.token);
+  // MELHORIA: limpar sessionStorage
+  try { sessionStorage.removeItem('hb_token'); sessionStorage.removeItem('hb_user'); } catch(_) {}
+  APP.token = null; APP.user = null; APP.cache = {};
+  if (APP._pollTimer) { clearInterval(APP._pollTimer); APP._pollTimer = null; }
+  $('appLayout').classList.add('hidden');
+  $('maintenanceScreen').classList.add('hidden');
+  $('loginScreen').classList.remove('hidden');
+  $('loginSenha').value = ''; $('loginEmail').value = '';
+  $('loginErr').textContent = '';
+}
+
+// =============================================
+// INIT APP (após login)
+// =============================================
+function initApp() {
+  // User info na sidebar
+  $('userName').textContent = APP.user.nome;
+  $('userRole').textContent = APP.user.perfil === 'admin' ? 'Administrador' : 'Operador — ' + (APP.user.setorNome || 'Sem setor');
+  $('userAv').textContent = APP.user.nome.split(' ').map(w => w[0]).join('').toUpperCase().slice(0,2);
+
+  // Mostrar/ocultar itens admin
+  document.querySelectorAll('.admin-only').forEach(el => {
+    el.style.display = APP.user.perfil === 'admin' ? '' : 'none';
+  });
+
+  // Carregar dados iniciais (etapas + setores + cfg)
+  gsd('init_data', {}, r => {
+    APP.etapas = r.etapas || [];
+    APP.setores = r.setores || [];
+    APP.pendAprov = r.pendAprov || 0;
+    APP.ocAbertas = r.ocAbertas || 0;
+    updateBadge();
+    populateSetoresDropdowns();
+  });
+
+  // MELHORIA: polling de notificações a cada 90s
+  if (APP._pollTimer) clearInterval(APP._pollTimer);
+  APP._pollTimer = setInterval(() => {
+    if (!APP.token) return;
+    google.script.run
+      .withSuccessHandler(r => {
+        if (!r.valid) { doLogout(); return; }
+        const prev = APP.pendAprov;
+        APP.pendAprov = r.pendAprov || 0;
+        APP.ocAbertas = r.ocAbertas || 0;
+        updateBadge();
+        if (r.pendAprov > prev) toast('Nova aprovação pendente', 'info');
+      })
+      .withFailureHandler(() => {})
+      .checkSession(APP.token);
+  }, 90000);
+
+  nav('dashboard');
+}
+
+// MELHORIA: restaurar sessão do sessionStorage ao carregar a página
+(function tryRestoreSession() {
+  try {
+    const t = sessionStorage.getItem('hb_token');
+    const u = sessionStorage.getItem('hb_user');
+    if (!t || !u) return;
+    // Verificar sessão no servidor antes de entrar
+    google.script.run
+      .withSuccessHandler(r => {
+        if (r && r.valid) {
+          APP.token = t; APP.user = JSON.parse(u);
+          $('loginScreen').classList.add('hidden');
+          $('appLayout').classList.remove('hidden');
+          initApp();
+        } else {
+          try { sessionStorage.removeItem('hb_token'); sessionStorage.removeItem('hb_user'); } catch(_) {}
+        }
+      })
+      .withFailureHandler(() => {})
+      .checkSession(t);
+  } catch(_) {}
+})();
+
+function updateBadge() {
+  const b = $('badgeAprov');
+  if (APP.pendAprov > 0) { b.textContent = APP.pendAprov; b.classList.remove('hidden'); }
+  else { b.classList.add('hidden'); }
+}
+
+function populateSetoresDropdowns() {
+  const opts = APP.setores.map(s => `<option value="${s.ID}" data-nome="${s.Nome}">${s.Nome}</option>`).join('');
+  ['etapa-setor','usuario-setor'].forEach(id => {
+    const el = $(id); if (!el) return;
+    el.innerHTML = '<option value="">— Sem setor —</option>' + opts;
+  });
+}
+
+</script>

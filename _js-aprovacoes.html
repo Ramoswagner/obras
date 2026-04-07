@@ -1,0 +1,42 @@
+<script>
+// APROVAÇÕES
+// =============================================
+function loadAprovacoes() {
+  const el = $('aprov-content');
+  el.innerHTML = loadHtml();
+  google.script.run
+    .withSuccessHandler(r => {
+      if (r.error) { el.innerHTML = errHtml(r.error); return; }
+      renderAprovacoes(r.aprovacoes || [], el);
+    })
+    .withFailureHandler(e => { el.innerHTML = errHtml(e.message); })
+    .getPageData(APP.token, 'aprovacoes', {});
+}
+
+function renderAprovacoes(aprovs, el) {
+  const pendentes = aprovs.filter(a => a.Status === 'pendente');
+  el.innerHTML = `
+    <div class="card-header">
+      <div class="card-title">Aprovações</div>
+      <span class="badge ${pendentes.length>0?'b-danger':'b-muted'}">${pendentes.length} pendentes</span>
+    </div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Obra</th><th>Etapa</th><th>Solicitante</th><th>Data</th><th>Status</th><th>Evidência</th><th>Ações</th></tr></thead>
+      <tbody>${aprovs.map(a=>`<tr>
+        <td>${esc(a.ObraNome||'—')}</td>
+        <td><b>${esc(a.EtapaNome)}</b></td>
+        <td>${esc(a.SolicitanteNome||'—')}</td>
+        <td style="font-size:12px">${fmtDateTime(a.DataSolicitacao)}</td>
+        <td>${aprovBadge(a.Status)}</td>
+        <td>${a.LinkEvidencias?`<a class="link-ev" href="${a.LinkEvidencias}" target="_blank">Ver link</a>`:'—'}</td>
+        <td><div class="td-act">${a.Status==='pendente'?`
+          <button class="btn btn-success btn-xs" onclick="doAprovar('${a.ID}')">✓ Aprovar</button>
+          <button class="btn btn-danger btn-xs" onclick="openRejeitar('${a.ID}','${esc(a.EtapaNome)}')">✗ Rejeitar</button>
+        `:`<span style="font-size:11px;color:var(--muted)">${esc(a.AdminNome||'—')}</span>`}</div></td>
+      </tr>`).join('')}
+      ${!aprovs.length?'<tr><td colspan="7"><div class="empty-state" style="padding:32px">Nenhuma aprovação registrada</div></td></tr>':''}
+      </tbody>
+    </table></div>`;
+}
+
+</script>

@@ -1,0 +1,115 @@
+<script>
+// MODAL: CONCLUIR ETAPA
+// =============================================
+function openConcluir(etapaObraId, obraId, obraNome, etapaNome, dataFim, evidObrig, aprovAdmin) {
+  $('c-etapa-obra-id').value = etapaObraId;
+  $('c-obra-id').value = obraId;
+  $('c-evid-obrig').value = evidObrig;
+  $('concluir-sub').textContent = obraNome + ' · ' + etapaNome;
+  $('c-data').value = new Date().toISOString().split('T')[0];
+  $('c-obs').value = ''; $('c-link').value = ''; $('c-just-atraso').value = '';
+
+  // Mostrar/ocultar campos de governança
+  $('evid-req-lbl').style.display = evidObrig ? '' : 'none';
+  $('fg-just-atraso').classList.add('hidden');
+  $('aprov-notice').classList.toggle('hidden', !aprovAdmin);
+
+  // Verificar atraso ao mudar data
+  $('c-data').onchange = function() {
+    const dataReal = new Date(this.value);
+    const dataFimD = dataFim ? new Date(dataFim) : null;
+    if (dataFimD && dataReal > dataFimD) {
+      const dias = Math.ceil((dataReal - dataFimD)/86400000);
+      $('atraso-info').textContent = `Etapa atrasada ${dias} dia(s). Vencia em ${fmtDate(dataFim)}.`;
+      $('fg-just-atraso').classList.remove('hidden');
+    } else {
+      $('fg-just-atraso').classList.add('hidden');
+    }
+  };
+  $('c-data').onchange(); // trigger once
+
+  openModal('modal-concluir');
+}
+
+function submitConclusao() {
+  const btn = $('btn-concluir');
+  const evid = $('c-evid-obrig').value === 'true';
+  const payload = {
+    etapaObraId: $('c-etapa-obra-id').value,
+    obraId: $('c-obra-id').value,
+    dataRealizacao: $('c-data').value,
+    observacao: $('c-obs').value,
+    linkEvidencias: $('c-link').value,
+    justificativaAtraso: $('c-just-atraso').value
+  };
+  if (!payload.dataRealizacao) { toast('Informe a data de realização','error'); return; }
+  if (evid && !payload.linkEvidencias) { toast('Link de evidências obrigatório','error'); return; }
+
+  btn.disabled = true; btn.textContent = 'Salvando...';
+  google.script.run
+    .withSuccessHandler(r => {
+      btn.disabled = false; btn.textContent = '✓ Confirmar Conclusão';
+      if (r.error) { toast(r.error, 'error'); return; }
+      if (r.pendente) {
+        toast(r.message, 'info');
+        closeModal('modal-concluir');
+        bustCache('portal::{}'); bustCache('aprovacoes::{}'); bustCache('dashboard::{}');
+        if (APP.page === 'portal') loadPortal();
+        // Update badge
+        APP.pendAprov++;
+        updateBadge();
+        return;
+      }
+      const msg = r.concluida ? '🎉 Obra concluída!' : `Etapa concluída! Próxima: ${r.proxima||'—'}`;
+      toast(msg, 'success');
+      closeModal('modal-concluir');
+      bustCache('portal::{}'); bustCache('dashboard::{}'); bustCache('obras_list::{}');
+      bustCache('kanban::{}'); bustCache('gantt::{}'); bustCache('planilha::{}');
+      if (APP.page === 'portal') loadPortal();
+      else if (APP.page === 'obras') loadObras();
+    })
+    .withFailureHandler(e => {
+      btn.disabled = false; btn.textContent = '✓ Confirmar Conclusão';
+      toast('Erro: ' + (e.message||''), 'error');
+    })
+    .concluirEtapa(APP.token, payload);
+}
+
+// =============================================
+// APROVAÇÕES ACTIONS
+// =============================================
+function doAprovar(aprovId) {
+  confirmar('Aprovar esta etapa? A conclusão será registrada automaticamente.',
+    () => { _doAprovarExec(aprovId); }, 'Aprovar Etapa', '✓ Aprovar', 'btn-success');
+}
+
+function _doAprovarExec(aprovId) {
+  call('aprovarEtapa', [APP.token, aprovId], r => {
+    toast('Etapa aprovada e concluída!', 'success');
+    bustCache('aprovacoes::{}'); bustCache('portal::{}'); bustCache('dashboard::{}');
+    APP.pendAprov = Math.max(0, APP.pendAprov - 1); updateBadge();
+    loadAprovacoes();
+  });
+}
+
+function openRejeitar(aprovId, etapaNome) {
+  $('rejeitar-id').value = aprovId;
+  $('rejeitar-sub').textContent = etapaNome;
+  $('rejeitar-just').value = '';
+  openModal('modal-rejeitar');
+}
+
+function submitRejeitar() {
+  const id = $('rejeitar-id').value;
+  const just = $('rejeitar-just').value.trim();
+  if (!just) { toast('Justificativa obrigatória','error'); return; }
+  call('rejeitarEtapa', [APP.token, id, just], r => {
+    toast('Aprovação rejeitada', 'warning');
+    closeModal('modal-rejeitar');
+    bustCache('aprovacoes::{}');
+    APP.pendAprov = Math.max(0, APP.pendAprov - 1); updateBadge();
+    loadAprovacoes();
+  });
+}
+
+</script>

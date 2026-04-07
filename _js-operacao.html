@@ -1,0 +1,162 @@
+<script>
+// OCORRÊNCIAS
+// =============================================
+function loadOcorrencias() {
+  const el = $('ocorr-content');
+  el.innerHTML = loadHtml();
+  google.script.run
+    .withSuccessHandler(r => {
+      if (r.error) { el.innerHTML = errHtml(r.error); return; }
+      renderOcorrencias(r.ocorrencias || [], el);
+    })
+    .withFailureHandler(e => { el.innerHTML = errHtml(e.message); })
+    .getPageData(APP.token, 'ocorrencias', {});
+}
+
+function renderOcorrencias(ocs, el) {
+  const abertas = ocs.filter(o => o.Status === 'aberta');
+  el.innerHTML = `
+    <div class="card-header">
+      <div class="card-title">Ocorrências</div>
+      <span class="badge ${abertas.length>0?'b-warning':'b-muted'}">${abertas.length} abertas</span>
+    </div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Obra</th><th>Etapa</th><th>Tipo</th><th>Descrição</th><th>Status</th><th>Registrado por</th><th>Data</th><th>Ações</th></tr></thead>
+      <tbody>${ocs.map(o=>`<tr>
+        <td>${esc(o.ObraNome||'—')}</td>
+        <td>${esc(o.EtapaNome||'—')}</td>
+        <td><span class="badge ${o.Tipo==='bloqueio'?'b-danger':o.Tipo==='atraso'?'b-warning':'b-info'}">${o.Tipo}</span></td>
+        <td style="max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(o.Descricao)}">${esc(o.Descricao)}</td>
+        <td><span class="badge ${o.Status==='aberta'?'b-warning':'b-success'}">${o.Status}</span></td>
+        <td>${esc(o.UsuarioNome||'—')}</td>
+        <td style="font-size:12px">${fmtDate(o.DataAbertura)}</td>
+        <td>${APP.user.perfil==='admin'&&o.Status==='aberta'?`<button class="btn btn-ghost btn-xs" onclick="openResolverOc('${o.ID}')">Resolver</button>`:'—'}</td>
+      </tr>`).join('')}
+      ${!ocs.length?'<tr><td colspan="8"><div class="empty-state" style="padding:32px">Nenhuma ocorrência registrada</div></td></tr>':''}
+      </tbody>
+    </table></div>`;
+}
+
+// =============================================
+// HISTÓRICO (com paginação)
+// =============================================
+function loadHistorico(page) {
+  APP._histPage = page || APP._histPage || 1;
+  const el = $('hist-content');
+  el.innerHTML = loadHtml();
+  google.script.run
+    .withSuccessHandler(r => {
+      if (r.error) { el.innerHTML = errHtml(r.error); return; }
+      const hist = r.historico || [];
+      const total = r.total || hist.length;
+      const totalPages = r.totalPages || 1;
+      const pg = r.page || 1;
+      const ini = (pg-1)*50+1, fim = Math.min(pg*50, total);
+      el.innerHTML = `
+        <div class="card-header">
+          <div class="card-title">Histórico de Etapas</div>
+          <span class="badge b-muted">${ini}–${fim} de ${total}</span>
+        </div>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>Obra</th><th>Etapa</th><th>Setor</th><th>Usuário</th><th>Data</th><th>Atraso</th><th>Observação</th><th>Evidência</th></tr></thead>
+          <tbody>${hist.map(h=>`<tr>
+            <td><b>${esc(h.ObraNome)}</b></td>
+            <td>${esc(h.EtapaNome)}</td>
+            <td>${esc(h.SetorNome||'—')}</td>
+            <td>${esc(h.UsuarioNome||'—')}</td>
+            <td style="font-size:12px">${fmtDate(h.DataRealizacao)}</td>
+            <td>${Number(h.DiasAtraso)>0?`<span class="badge b-danger">${h.DiasAtraso}d</span>`:'<span class="badge b-success">Em dia</span>'}</td>
+            <td style="max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(h.Observacao||'—')}</td>
+            <td>${h.LinkEvidencias?`<a class="link-ev" href="${h.LinkEvidencias}" target="_blank">Ver link</a>`:'—'}</td>
+          </tr>`).join('')}
+          ${!hist.length?'<tr><td colspan="8"><div class="empty-state" style="padding:32px">Nenhum registro</div></td></tr>':''}
+          </tbody>
+        </table></div>
+        ${totalPages > 1 ? `<div style="display:flex;align-items:center;justify-content:center;gap:8px;padding:14px;border-top:1px solid var(--border)">
+          <button class="btn btn-ghost btn-sm" onclick="loadHistorico(${pg-1})" ${pg<=1?'disabled':''}>← Anterior</button>
+          <span style="font-size:12px;color:var(--muted)">Página ${pg} de ${totalPages}</span>
+          <button class="btn btn-ghost btn-sm" onclick="loadHistorico(${pg+1})" ${pg>=totalPages?'disabled':''}>Próxima →</button>
+        </div>` : ''}`;
+    })
+    .withFailureHandler(e => { el.innerHTML = errHtml(e.message); })
+    .getPageData(APP.token, 'historico', {page: APP._histPage});
+}
+
+// =============================================
+// AUDITORIA (com paginação)
+// =============================================
+function loadAudit(page) {
+  APP._auditPage = page || APP._auditPage || 1;
+  const el = $('audit-content');
+  el.innerHTML = loadHtml();
+  google.script.run
+    .withSuccessHandler(r => {
+      if (r.error) { el.innerHTML = errHtml(r.error); return; }
+      const audit = r.audit || [];
+      const total = r.total || audit.length;
+      const totalPages = r.totalPages || 1;
+      const pg = r.page || 1;
+      const ini = (pg-1)*50+1, fim = Math.min(pg*50, total);
+      el.innerHTML = `
+        <div class="card-header">
+          <div class="card-title">Log de Auditoria</div>
+          <span class="badge b-muted">${ini}–${fim} de ${total} eventos</span>
+        </div>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>Data/Hora</th><th>Usuário</th><th>Ação</th><th>Detalhe</th><th>Obra ID</th></tr></thead>
+          <tbody>${audit.map(a=>`<tr>
+            <td style="font-size:11px;white-space:nowrap">${fmtDateTime(a.DataHora)}</td>
+            <td>${esc(a.UsuarioNome||'—')}</td>
+            <td><span class="badge b-navy" style="font-size:10px">${esc(a.Acao||'')}</span></td>
+            <td style="max-width:240px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(a.Detalhe||'—')}</td>
+            <td style="font-size:10px;color:var(--muted)">${a.ObraID?String(a.ObraID).slice(0,8)+'…':'—'}</td>
+          </tr>`).join('')}
+          ${!audit.length?'<tr><td colspan="5"><div class="empty-state" style="padding:32px">Nenhum evento registrado</div></td></tr>':''}
+          </tbody>
+        </table></div>
+        ${totalPages > 1 ? `<div style="display:flex;align-items:center;justify-content:center;gap:8px;padding:14px;border-top:1px solid var(--border)">
+          <button class="btn btn-ghost btn-sm" onclick="loadAudit(${pg-1})" ${pg<=1?'disabled':''}>← Anterior</button>
+          <span style="font-size:12px;color:var(--muted)">Página ${pg} de ${totalPages}</span>
+          <button class="btn btn-ghost btn-sm" onclick="loadAudit(${pg+1})" ${pg>=totalPages?'disabled':''}>Próxima →</button>
+        </div>` : ''}`;
+    })
+    .withFailureHandler(e => { el.innerHTML = errHtml(e.message); })
+    .getPageData(APP.token, 'audit', {page: APP._auditPage});
+}
+
+// =============================================
+
+// OCORRÊNCIAS ACTIONS
+// =============================================
+function openOcorrencia() {
+  const obras = dashData ? (dashData.porObra || []) : [];
+  $('oc-obra').innerHTML = '<option value="">— Selecione —</option>' + obras.map(o=>`<option value="${o.id}">${o.nome}</option>`).join('');
+  $('oc-desc').value = '';
+  openModal('modal-ocorrencia');
+}
+
+function submitOcorrencia() {
+  const obraEl = $('oc-obra');
+  const obraId = obraEl.value;
+  const obraNome = obraEl.selectedOptions[0]?.text || '';
+  const desc = $('oc-desc').value.trim();
+  if (!desc) { toast('Descrição obrigatória','error'); return; }
+  call('saveOcorrencia', [APP.token, { obraId, obraNome, tipo: $('oc-tipo').value, descricao: desc }],
+    r => { toast('Ocorrência registrada','success'); closeModal('modal-ocorrencia'); bustCache('ocorrencias::{}'); bustCache('dashboard::{}'); if(APP.page==='ocorrencias') loadOcorrencias(); });
+}
+
+
+function openResolverOc(ocId) {
+  $('resolverOcId').value = ocId;
+  $('resolverOcTexto').value = '';
+  openModal('modal-resolver-oc');
+}
+
+function submitResolverOc() {
+  const ocId = $('resolverOcId').value;
+  const resolucao = $('resolverOcTexto').value.trim();
+  if (!resolucao) { toast('Descreva a resolução','error'); return; }
+  call('resolverOcorrencia', [APP.token, ocId, resolucao],
+    r => { toast('Ocorrência resolvida','success'); closeModal('modal-resolver-oc'); bustCache('ocorrencias::{}'); loadOcorrencias(); });
+}
+</script>

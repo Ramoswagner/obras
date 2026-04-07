@@ -1,0 +1,350 @@
+<script>
+// OBRAS
+// =============================================
+function loadObras() {
+  const el = $('obras-content');
+  el.innerHTML = loadHtml();
+  google.script.run
+    .withSuccessHandler(r => {
+      if (r.error) { el.innerHTML = errHtml(r.error); return; }
+      renderObras(r.obras || [], el);
+    })
+    .withFailureHandler(e => { el.innerHTML = errHtml(e.message); })
+    .getPageData(APP.token, 'obras_list', {});
+}
+
+// MELHORIA: estado de filtros persistido em APP
+let _obrasAll = [];
+
+function renderObras(obras, el) {
+  _obrasAll = obras;
+  if (!obras.length) {
+    el.innerHTML = '<div class="empty-state" style="padding:52px"><div class="empty-icon">🏗️</div><div class="empty-txt">Nenhuma obra cadastrada. Clique em "Nova Obra" para começar.</div></div>'; return;
+  }
+  el.innerHTML = `
+    <div style="display:flex;gap:10px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--border);flex-wrap:wrap">
+      <input class="fc" id="obras-search" placeholder="🔍  Buscar obra..." style="flex:1;min-width:180px;max-width:320px;padding:7px 12px;font-size:13px" oninput="filterObras()">
+      <select class="fc" id="obras-status-filter" style="width:auto;padding:7px 10px;font-size:13px" onchange="filterObras()">
+        <option value="">Todos os status</option>
+        <option value="Ativa">Ativa</option>
+        <option value="Concluída">Concluída</option>
+        <option value="Pausada">Pausada</option>
+        <option value="Cancelada">Cancelada</option>
+      </select>
+      <span id="obras-count" style="font-size:12px;color:var(--muted)"></span>
+    </div>
+    <div id="obras-tbody-wrap" class="tbl-wrap"><table>
+      <thead><tr><th>Obra</th><th>Status</th><th>Progresso</th><th>Etapa Atual</th><th>Setor</th><th>Previsão</th><th>Situação</th><th>Ações</th></tr></thead>
+      <tbody id="obras-tbody"></tbody>
+    </table></div>`;
+  filterObras();
+}
+
+function filterObras() {
+  const q = ($('obras-search')?.value||'').toLowerCase().trim();
+  const st = $('obras-status-filter')?.value||'';
+  const filtered = _obrasAll.filter(o =>
+    (!st || o.Status===st) &&
+    (!q || o.Nome.toLowerCase().includes(q) || (o.Descricao||'').toLowerCase().includes(q) || (o.SetorAtualNome||'').toLowerCase().includes(q))
+  );
+  const tbody = $('obras-tbody');
+  if (!tbody) return;
+  $('obras-count').textContent = filtered.length + ' de ' + _obrasAll.length + ' obras';
+  if (!filtered.length) {
+    tbody.innerHTML = '<tr><td colspan="8"><div class="empty-state" style="padding:32px">Nenhuma obra encontrada</div></td></tr>';
+    return;
+  }
+  tbody.innerHTML = filtered.map(o => `<tr>
+    <td style="cursor:pointer" onclick="openDetalhe('${o.ID}')"><b style="color:var(--navy)">${esc(o.Nome)}</b><br><span style="font-size:11px;color:var(--muted)">${esc(o.Descricao||'')}</span></td>
+    <td>${statusBadge(o.Status)}</td>
+    <td style="min-width:100px"><div style="display:flex;align-items:center;gap:6px"><div class="prog-bar" style="width:80px"><div class="prog-fill" style="width:${o.PercConcluido||0}%"></div></div><span style="font-size:11px;color:var(--muted)">${o.PercConcluido||0}%</span></div></td>
+    <td>${esc(o.EtapaAtualNome||'—')}<br><span style="font-size:11px;color:var(--muted)">${o.EtapaAtualNum||0}/${o.TotalEtapas||0}</span></td>
+    <td>${esc(o.SetorAtualNome||'—')}</td>
+    <td style="font-size:12px">${fmtDate(o.DataPrevisaoTermino)}</td>
+    <td>${o._emAtraso?'<span class="badge b-danger">Atrasada</span>':o.Status==='Concluída'?'<span class="badge b-success">Concluída</span>':o.Status==='Pausada'?'<span class="badge b-warning">Pausada</span>':'<span class="badge b-teal">Em dia</span>'}</td>
+    <td><div class="td-act">
+      <button class="btn btn-ghost btn-xs" onclick="openDetalhe('${o.ID}')" title="Ver detalhes">👁</button>
+      ${APP.user.perfil==='admin'?`
+      <button class="btn btn-ghost btn-xs" onclick="openEditObra('${o.ID}','${esc(o.Nome)}','${esc(o.Descricao||'')}','${o.DataPrevisaoTermino||''}')" title="Editar">✏️</button>
+      <button class="btn btn-ghost btn-xs" onclick="openPausar('${o.ID}','${esc(o.Nome)}','${o.Status}')" title="${o.Status==='Pausada'?'Reativar':'Pausar'}">${o.Status==='Pausada'?'▶️':'⏸️'}</button>
+      <button class="btn btn-ghost btn-xs" onclick="delObra('${o.ID}')" title="Excluir">🗑️</button>
+      `:''}
+    </div></td>
+  </tr>`).join('');
+}
+
+// =============================================
+
+// MODAL: DETALHE DA OBRA
+// =============================================
+function openDetalhe(obraId) {
+  $('detalhe-body').innerHTML = loadHtml();
+  openModal('modal-detalhe');
+  google.script.run
+    .withSuccessHandler(r => {
+      if (r.error) { $('detalhe-body').innerHTML = errHtml(r.error); return; }
+      $('detalhe-title').textContent = r.obra.Nome;
+      $('detalhe-sub').textContent = statusLabel(r.obra.Status) + ' · ' + (r.obra.EtapaAtualNome||'—') + ' · ' + (Number(r.obra.PercConcluido)||0) + '% concluído';
+      $('detalhe-body').innerHTML = renderDetalheHtml(r);
+    })
+    .withFailureHandler(e => { $('detalhe-body').innerHTML = errHtml(e.message); })
+    .getPageData(APP.token, 'obra_detail', { obraId });
+}
+
+function renderDetalheHtml(r) {
+  const o = r.obra || {};
+  const etapas = r.etapasObra || [];
+  const hist = r.historico || [];
+  const ocs = r.ocorrencias || [];
+  return `
+    <div class="grid-2" style="margin-bottom:18px">
+      <div>
+        <div class="kpi-lbl">Data de Início</div><div style="font-size:15px;font-weight:600">${fmtDate(o.DataInicio)}</div>
+        <div class="kpi-lbl" style="margin-top:12px">Previsão de Término</div><div style="font-size:15px;font-weight:600">${fmtDate(o.DataPrevisaoTermino)||'—'}</div>
+      </div>
+      <div>
+        <div class="kpi-lbl">Progresso</div>
+        <div style="font-family:var(--fh);font-size:28px;font-weight:800;color:var(--navy)">${Number(o.PercConcluido)||0}%</div>
+        <div class="prog-bar" style="height:8px;margin-top:8px"><div class="prog-fill" style="width:${Number(o.PercConcluido)||0}%"></div></div>
+        <div class="kpi-sub" style="margin-top:6px">${o.EtapaAtualNum||0} / ${o.TotalEtapas||0} etapas concluídas</div>
+      </div>
+    </div>
+    <hr class="sep">
+    <div style="font-family:var(--fh);font-size:13px;font-weight:700;color:var(--navy);margin-bottom:14px">Linha do Tempo</div>
+    <div class="etapa-timeline">${etapas.map((e,i) => {
+      const isAtrasada = e.Status === 'em_andamento' && e.DataFimProgr && new Date(e.DataFimProgr) < new Date();
+      return `<div class="et-item">
+        <div class="et-dot ${e.Status}">${i+1}</div>
+        <div class="et-body">
+          <div class="et-nome">${e.EtapaNome} ${isAtrasada?'<span class="badge b-danger">Atrasada</span>':''}</div>
+          <div class="et-meta">
+            <span>${e.SetorNome||'—'}</span>
+            <span>${e.Responsavel||'—'}</span>
+            <span>Programado: ${fmtDate(e.DataInicioProgr)} → ${fmtDate(e.DataFimProgr)}</span>
+            ${e.DataConclusaoReal?`<span class="et-atraso">Realizado: ${fmtDate(e.DataConclusaoReal)} ${Number(e.DiasAtraso)>0?'('+e.DiasAtraso+'d atraso)':''}</span>`:''}
+            ${e.LinkEvidencias?`<a class="link-ev" href="${e.LinkEvidencias}" target="_blank">📎 Evidência</a>`:''}
+          </div>
+          ${e.JustificativaAtraso?`<div style="font-size:11px;color:var(--danger);margin-top:4px">Justificativa: ${e.JustificativaAtraso}</div>`:''}
+        </div>
+      </div>`;
+    }).join('')}</div>
+    ${hist.length?`<hr class="sep"><div style="font-family:var(--fh);font-size:13px;font-weight:700;color:var(--navy);margin-bottom:10px">Histórico Recente</div>
+    <div>${hist.slice(0,5).map(h=>`<div style="display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);font-size:12px">
+      <div style="color:var(--muted);white-space:nowrap">${fmtDate(h.DataRealizacao)}</div>
+      <div><b>${h.EtapaNome}</b> <span style="color:var(--muted)">por ${h.UsuarioNome}</span>${h.Observacao?`<br><span style="color:var(--muted)">${h.Observacao}</span>`:''}</div>
+    </div>`).join('')}</div>`:''  }
+    ${ocs.length?`<hr class="sep"><div style="font-family:var(--fh);font-size:13px;font-weight:700;color:var(--navy);margin-bottom:10px">Ocorrências</div>
+    <div>${ocs.map(oc=>`<div style="display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);font-size:12px">
+      <span class="badge ${oc.Tipo==='bloqueio'?'b-danger':oc.Tipo==='atraso'?'b-warning':'b-info'}">${oc.Tipo}</span>
+      <div>${oc.Descricao} <span style="color:var(--muted)">(${fmtDate(oc.DataAbertura)})</span></div>
+      <span class="badge ${oc.Status==='aberta'?'b-warning':'b-success'}" style="margin-left:auto">${oc.Status}</span>
+    </div>`).join('')}</div>`:''}
+  `;
+}
+
+// =============================================
+// MODAL: CRIAR / EDITAR OBRA
+
+// MODAL: CRIAR / EDITAR OBRA
+// =============================================
+let _removedEtapas = []; // etapas removidas da lista durante edição
+
+function openCreateObra() {
+  $('obra-id').value = '';
+  $('obra-nome').value = '';
+  $('obra-desc').value = '';
+  $('obra-inicio').value = new Date().toISOString().split('T')[0];
+  $('obra-termino').value = '';
+  $('obra-primeira-concluida').checked = false;
+  $('fg-obs-inicio').classList.add('hidden');
+  $('obra-modal-title').textContent = 'Nova Obra';
+  $('btn-save-obra').textContent = 'Criar Obra';
+  _removedEtapas = [];
+  loadEtapasDragList();
+  openModal('modal-obra');
+}
+
+function openEditObra(id, nome, desc, termino) {
+  $('obra-id').value = id;
+  $('obra-nome').value = nome;
+  $('obra-desc').value = desc;
+  $('obra-termino').value = termino;
+  $('obra-modal-title').textContent = 'Editar Obra';
+  $('btn-save-obra').textContent = 'Salvar Alterações';
+  $('etapas-drag-list').innerHTML = '<div style="padding:12px;color:var(--muted);font-size:12px;text-align:center">Edição de etapas não disponível para obras existentes</div>';
+  openModal('modal-obra');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const chk = $('obra-primeira-concluida');
+  if (chk) chk.addEventListener('change', function() {
+    $('fg-obs-inicio').classList.toggle('hidden', !this.checked);
+  });
+});
+
+function loadEtapasDragList() {
+  const list = $('etapas-drag-list');
+  list.innerHTML = '<div class="loading-state" style="padding:16px"><div class="spinner"></div></div>';
+  const etapas = APP.etapas.slice();
+  if (!etapas.length) {
+    list.innerHTML = '<div class="empty-state" style="padding:16px"><div class="empty-txt">Nenhuma etapa cadastrada. Crie etapas primeiro.</div></div>';
+    return;
+  }
+  renderEtapasDrag(etapas);
+}
+
+function renderEtapasDrag(etapas) {
+  const list = $('etapas-drag-list');
+  _removedEtapas = [];
+  list.innerHTML = etapas.map((e,i) => `
+    <div class="etapa-drag-item" draggable="true" data-id="${e.ID}" data-nome="${esc(e.Nome)}" data-setor-id="${e.SetorID||''}" data-setor-nome="${esc(e.SetorNome||'')}" data-responsavel="${esc(e.Responsavel||'')}" data-prazo="${e.PrazoDias||7}" data-ordem="${i+1}">
+      <span class="drag-handle">⋮⋮</span>
+      <div class="ed-info">
+        <div class="ed-nome">${e.Nome}</div>
+        <div class="ed-meta">${e.SetorNome||'Sem setor'} · ${e.PrazoDias||7} dias ${(e.EvidenciaObrigatoria===true||e.EvidenciaObrigatoria==='TRUE')?'· 📎':''} ${(e.AprovacaoAdmin===true||e.AprovacaoAdmin==='TRUE')?'· 🔒':''}</div>
+      </div>
+      <button class="ed-remove" onclick="removeEtapaFromList(this)" title="Remover etapa">×</button>
+    </div>
+  `).join('');
+  updateEtapasCount();
+  initDragDrop();
+  updateAddEtapaSelect();
+}
+
+function removeEtapaFromList(btn) {
+  const item = btn.closest('.etapa-drag-item');
+  _removedEtapas.push({
+    id: item.dataset.id, nome: item.dataset.nome,
+    setorId: item.dataset.setorId, setorNome: item.dataset.setorNome,
+    responsavel: item.dataset.responsavel, prazoDias: item.dataset.prazo
+  });
+  item.remove();
+  updateEtapasCount();
+  updateAddEtapaSelect();
+}
+
+function updateEtapasCount() {
+  const n = $('etapas-drag-list').querySelectorAll('.etapa-drag-item').length;
+  $('etapas-count').textContent = `(${n} selecionadas)`;
+}
+
+function updateAddEtapaSelect() {
+  const sel = $('add-etapa-select');
+  sel.innerHTML = '<option value="">+ Adicionar etapa removida</option>' +
+    _removedEtapas.map(e => `<option value="${e.id}">${e.nome}</option>`).join('');
+}
+
+function addEtapaFromSelect() {
+  const sel = $('add-etapa-select');
+  const id = sel.value;
+  if (!id) return;
+  const et = _removedEtapas.find(e => e.id === id);
+  if (!et) return;
+  _removedEtapas = _removedEtapas.filter(e => e.id !== id);
+  const list = $('etapas-drag-list');
+  const div = document.createElement('div');
+  div.className = 'etapa-drag-item';
+  div.draggable = true;
+  div.dataset.id = et.id;
+  div.dataset.nome = et.nome;
+  div.dataset.setorId = et.setorId;
+  div.dataset.setorNome = et.setorNome;
+  div.dataset.responsavel = et.responsavel;
+  div.dataset.prazo = et.prazoDias;
+  div.innerHTML = `<span class="drag-handle">⋮⋮</span><div class="ed-info"><div class="ed-nome">${et.nome}</div><div class="ed-meta">${et.setorNome||'Sem setor'} · ${et.prazoDias} dias</div></div><button class="ed-remove" onclick="removeEtapaFromList(this)">×</button>`;
+  list.appendChild(div);
+  initDragDrop();
+  updateEtapasCount();
+  updateAddEtapaSelect();
+}
+
+function initDragDrop() {
+  const list = $('etapas-drag-list');
+  let dragging = null;
+  list.querySelectorAll('.etapa-drag-item').forEach(item => {
+    item.addEventListener('dragstart', () => { dragging = item; item.classList.add('dragging'); setTimeout(()=>item.style.opacity='.4',0); });
+    item.addEventListener('dragend', () => { item.classList.remove('dragging'); item.style.opacity='1'; dragging=null; });
+    item.addEventListener('dragover', e => {
+      e.preventDefault();
+      if (!dragging || dragging === item) return;
+      const box = item.getBoundingClientRect();
+      const mid = box.top + box.height/2;
+      if (e.clientY < mid) list.insertBefore(dragging, item);
+      else list.insertBefore(dragging, item.nextSibling);
+    });
+  });
+}
+
+function submitObra() {
+  const id = $('obra-id').value;
+  // Edit mode
+  if (id) {
+    const nome = $('obra-nome').value.trim();
+    if (!nome) { toast('Nome obrigatório','error'); return; }
+    call('updateObra', [APP.token, { id, nome, descricao: $('obra-desc').value, dataPrevisaoTermino: $('obra-termino').value }],
+      r => { toast('Obra atualizada!','success'); closeModal('modal-obra'); bustCache('obras_list::{}'); bustCache('dashboard::{}'); loadObras(); },
+      null, 'btn-save-obra');
+    return;
+  }
+  // Create mode
+  const nome = $('obra-nome').value.trim();
+  const inicio = $('obra-inicio').value;
+  if (!nome) { toast('Nome da obra obrigatório','error'); return; }
+  if (!inicio) { toast('Data de início obrigatória','error'); return; }
+  const items = $('etapas-drag-list').querySelectorAll('.etapa-drag-item');
+  if (!items.length) { toast('Selecione ao menos uma etapa','error'); return; }
+  const etapas = Array.from(items).map((el,i) => ({
+    id: el.dataset.id, nome: el.dataset.nome,
+    setorId: el.dataset.setorId, setorNome: el.dataset.setorNome,
+    responsavel: el.dataset.responsavel, prazoDias: Number(el.dataset.prazo)||7, ordem: i+1
+  }));
+  const payload = {
+    nome, descricao: $('obra-desc').value, dataInicio: inicio,
+    dataPrevisaoTermino: $('obra-termino').value,
+    etapas, primeiraJaConcluida: $('obra-primeira-concluida').checked,
+    obsInicio: $('obra-obs-inicio').value
+  };
+  call('createObra', [APP.token, payload],
+    r => { toast('Obra criada com sucesso!','success'); closeModal('modal-obra'); bustCache('obras_list::{}'); bustCache('dashboard::{}'); loadObras(); },
+    null, 'btn-save-obra');
+}
+
+function delObra(id) {
+  confirmar('Excluir esta obra e todas as suas etapas? Esta ação não pode ser desfeita.',
+    () => { call('deleteObra', [APP.token, id], r => { toast('Obra excluída','success'); bustCache('obras_list::{}'); bustCache('dashboard::{}'); loadObras(); }); });
+}
+
+function openPausar(id, nome, status) {
+  $('pausar-obra-id').value = id;
+  $('pausar-mode').value = status;
+  if (status === 'Pausada') {
+    $('pausar-title').textContent = 'Reativar Obra';
+    $('pausar-sub').textContent = nome;
+    $('btn-pausar').textContent = 'Reativar';
+    $('btn-pausar').className = 'btn btn-success';
+    $('pausar-just').placeholder = 'Motivo da reativação...';
+  } else {
+    $('pausar-title').textContent = 'Pausar Obra';
+    $('pausar-sub').textContent = nome;
+    $('btn-pausar').textContent = 'Pausar Obra';
+    $('btn-pausar').className = 'btn btn-warning';
+    $('pausar-just').placeholder = 'Motivo da pausa (obrigatório)...';
+  }
+  $('pausar-just').value = '';
+  openModal('modal-pausar');
+}
+
+function submitPausar() {
+  const id = $('pausar-obra-id').value;
+  const mode = $('pausar-mode').value;
+  const just = $('pausar-just').value.trim();
+  if (mode !== 'Pausada' && !just) { toast('Justificativa obrigatória','error'); return; }
+  const fn = mode === 'Pausada' ? 'reativarObra' : 'pausarObra';
+  const args = mode === 'Pausada' ? [APP.token, id] : [APP.token, id, just];
+  call(fn, args, r => {
+    toast(mode==='Pausada'?'Obra reativada!':'Obra pausada!', 'success');
+    closeModal('modal-pausar'); bustCache('obras_list::{}'); bustCache('dashboard::{}'); loadObras();
+  });
+}
+
+</script>

@@ -1,0 +1,272 @@
+<!-- MODAIS ===================================================== -->
+
+<!-- OBRA: criar / editar -->
+<div class="modal-ov hidden" id="modal-obra">
+  <div class="modal mlg">
+    <div class="modal-hdr">
+      <div><div class="modal-title" id="obra-modal-title">Nova Obra</div><div class="modal-sub">Defina as informações e as etapas da obra</div></div>
+      <button class="modal-close" onclick="closeModal('modal-obra')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="obra-id">
+      <div class="form-row">
+        <div class="fg"><label class="fl">Nome da Obra *</label><input class="fc" id="obra-nome" placeholder="Ex.: Reforma do Bloco B"></div>
+        <div class="fg"><label class="fl">Data de Início *</label><input class="fc" type="date" id="obra-inicio"></div>
+      </div>
+      <div class="fg"><label class="fl">Descrição</label><textarea class="fc" id="obra-desc" rows="2" placeholder="Opcional"></textarea></div>
+      <div class="form-row">
+        <div class="fg"><label class="fl">Previsão de Término</label><input class="fc" type="date" id="obra-termino"></div>
+        <div class="fg" style="display:flex;align-items:flex-end"><label class="form-check"><input type="checkbox" id="obra-primeira-concluida"> Primeira etapa já concluída</label></div>
+      </div>
+      <div class="fg hidden" id="fg-obs-inicio"><label class="fl">Observação (Primeira Etapa)</label><input class="fc" id="obra-obs-inicio" placeholder="Ex.: Etapa realizada antes do sistema"></div>
+      <hr class="sep">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+        <div style="font-family:var(--fh);font-size:13px;font-weight:700;color:var(--navy)">Etapas da Obra <span id="etapas-count" style="color:var(--muted);font-weight:400">(0 selecionadas)</span></div>
+        <div style="display:flex;gap:8px">
+          <select class="fc" id="add-etapa-select" style="width:auto;padding:5px 10px;font-size:12px">
+            <option value="">+ Adicionar etapa removida</option>
+          </select>
+          <button class="btn btn-ghost btn-sm" onclick="addEtapaFromSelect()">Adicionar</button>
+        </div>
+      </div>
+      <div class="etapa-drag-list" id="etapas-drag-list">
+        <div class="loading-state" style="padding:20px"><div class="spinner"></div></div>
+      </div>
+      <div style="font-size:11px;color:var(--muted);margin-top:8px">💡 Arraste para reordenar · × para remover · As datas programadas são calculadas automaticamente</div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeModal('modal-obra')">Cancelar</button>
+      <button class="btn btn-primary" id="btn-save-obra" onclick="submitObra()">Criar Obra</button>
+    </div>
+  </div>
+</div>
+
+<!-- ETAPA TEMPLATE: criar / editar -->
+<div class="modal-ov hidden" id="modal-etapa">
+  <div class="modal">
+    <div class="modal-hdr">
+      <div><div class="modal-title" id="etapa-modal-title">Nova Etapa</div></div>
+      <button class="modal-close" onclick="closeModal('modal-etapa')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="etapa-id">
+      <div class="form-row">
+        <div class="fg"><label class="fl">Nome da Etapa *</label><input class="fc" id="etapa-nome" placeholder="Ex.: Alvenaria"></div>
+        <div class="fg"><label class="fl">Prazo (dias) *</label><input class="fc" type="number" id="etapa-prazo" min="1" value="7"></div>
+      </div>
+      <div class="form-row">
+        <div class="fg"><label class="fl">Setor Responsável</label><select class="fc" id="etapa-setor"><option value="">— Sem setor —</option></select></div>
+        <div class="fg"><label class="fl">Responsável (nome)</label><input class="fc" id="etapa-responsavel" placeholder="Ex.: Engenharia"></div>
+      </div>
+      <div class="fg"><label class="fl">Descrição</label><textarea class="fc" id="etapa-desc" rows="2" placeholder="Instruções ou observações"></textarea></div>
+      <hr class="sep">
+      <label class="form-check"><input type="checkbox" id="etapa-evid"> Evidência obrigatória (exige link ao concluir)</label>
+      <label class="form-check"><input type="checkbox" id="etapa-aprov"> Requer aprovação do administrador para concluir</label>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeModal('modal-etapa')">Cancelar</button>
+      <button class="btn btn-primary" id="btn-save-etapa" onclick="submitEtapa()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- SETOR -->
+<div class="modal-ov hidden" id="modal-setor">
+  <div class="modal">
+    <div class="modal-hdr">
+      <div><div class="modal-title" id="setor-modal-title">Novo Setor</div></div>
+      <button class="modal-close" onclick="closeModal('modal-setor')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="setor-id">
+      <div class="form-row">
+        <div class="fg"><label class="fl">Nome *</label><input class="fc" id="setor-nome" placeholder="Ex.: Engenharia"></div>
+        <div class="fg"><label class="fl">Código</label><input class="fc" id="setor-codigo" placeholder="Ex.: ENG"></div>
+      </div>
+      <div class="fg"><label class="fl">Cor</label><input class="fc" type="color" id="setor-cor" value="#0A2E4A" style="height:42px;padding:4px 10px"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeModal('modal-setor')">Cancelar</button>
+      <button class="btn btn-primary" onclick="submitSetor()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- USUARIO -->
+<div class="modal-ov hidden" id="modal-usuario">
+  <div class="modal">
+    <div class="modal-hdr">
+      <div><div class="modal-title" id="usuario-modal-title">Novo Usuário</div></div>
+      <button class="modal-close" onclick="closeModal('modal-usuario')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <form onsubmit="return false" autocomplete="on" id="form-usuario">
+      <input type="hidden" id="usuario-id">
+      <div class="form-row">
+        <div class="fg"><label class="fl">Nome *</label><input class="fc" id="usuario-nome" autocomplete="name"></div>
+        <div class="fg"><label class="fl">E-mail *</label><input class="fc" id="usuario-email" type="email" name="username" autocomplete="username"></div>
+      </div>
+      <div class="form-row">
+        <div class="fg"><label class="fl">Perfil</label><select class="fc" id="usuario-perfil"><option value="setor">Setor</option><option value="visualizador">Visualizador</option><option value="admin">Administrador</option></select></div>
+        <div class="fg"><label class="fl">Setor</label><select class="fc" id="usuario-setor"><option value="">— Sem setor —</option></select></div>
+      </div>
+      <div class="fg"><label class="fl" id="senha-lbl">Senha *</label><input class="fc" id="usuario-senha" name="new-password" type="password" placeholder="Mínimo 6 caracteres" autocomplete="new-password"></div>
+      <label class="form-check"><input type="checkbox" id="usuario-email-notif"> Receber notificações por e-mail</label>
+      <label class="form-check"><input type="checkbox" id="usuario-ativo" checked> Usuário ativo (desmarque para desativar o acesso)</label>
+      </form>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeModal('modal-usuario')">Cancelar</button>
+      <button class="btn btn-primary" onclick="submitUsuario()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- CONCLUIR ETAPA -->
+<div class="modal-ov hidden" id="modal-concluir">
+  <div class="modal">
+    <div class="modal-hdr">
+      <div><div class="modal-title">Concluir Etapa</div><div class="modal-sub" id="concluir-sub">—</div></div>
+      <button class="modal-close" onclick="closeModal('modal-concluir')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="c-etapa-obra-id">
+      <input type="hidden" id="c-obra-id">
+      <input type="hidden" id="c-evid-obrig">
+      <div class="fg"><label class="fl">Data de Realização *</label><input class="fc" type="date" id="c-data"></div>
+      <div class="fg"><label class="fl">Observação</label><textarea class="fc" id="c-obs" rows="2" placeholder="Descreva o que foi realizado..."></textarea></div>
+      <div class="fg" id="fg-evid"><label class="fl">Link de Evidências <span id="evid-req-lbl" class="badge b-danger" style="font-size:10px">Obrigatório</span></label><input class="fc" id="c-link" placeholder="https://drive.google.com/..."></div>
+      <div class="fg hidden" id="fg-just-atraso">
+        <label class="fl" style="color:var(--danger)">Justificativa de Atraso <span class="badge b-danger" style="font-size:10px">Obrigatório</span></label>
+        <div class="badge b-danger" id="atraso-info" style="margin-bottom:8px;font-size:11px">Etapa atrasada</div>
+        <textarea class="fc" id="c-just-atraso" rows="2" placeholder="Explique o motivo do atraso..."></textarea>
+      </div>
+      <div id="aprov-notice" class="hidden" style="background:rgba(59,130,246,.08);border:1px solid rgba(59,130,246,.2);border-radius:8px;padding:10px 14px;font-size:12px;color:#1d4ed8;margin-top:8px">
+        ℹ️ Esta etapa requer aprovação do administrador. Uma solicitação será enviada automaticamente.
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeModal('modal-concluir')">Cancelar</button>
+      <button class="btn btn-success" id="btn-concluir" onclick="submitConclusao()">✓ Confirmar Conclusão</button>
+    </div>
+  </div>
+</div>
+
+<!-- PAUSAR OBRA -->
+<div class="modal-ov hidden" id="modal-pausar">
+  <div class="modal">
+    <div class="modal-hdr">
+      <div><div class="modal-title" id="pausar-title">Pausar Obra</div><div class="modal-sub" id="pausar-sub">—</div></div>
+      <button class="modal-close" onclick="closeModal('modal-pausar')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="pausar-obra-id">
+      <input type="hidden" id="pausar-mode">
+      <div class="fg"><label class="fl">Justificativa *</label><textarea class="fc" id="pausar-just" rows="3" placeholder="Motivo da pausa..."></textarea></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeModal('modal-pausar')">Cancelar</button>
+      <button class="btn btn-warning" id="btn-pausar" onclick="submitPausar()">Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<!-- OCORRÊNCIA -->
+<div class="modal-ov hidden" id="modal-ocorrencia">
+  <div class="modal">
+    <div class="modal-hdr">
+      <div><div class="modal-title">Nova Ocorrência</div></div>
+      <button class="modal-close" onclick="closeModal('modal-ocorrencia')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="fg"><label class="fl">Obra</label><select class="fc" id="oc-obra"></select></div>
+        <div class="fg"><label class="fl">Tipo</label><select class="fc" id="oc-tipo"><option value="informacao">Informação</option><option value="atraso">Atraso</option><option value="bloqueio">Bloqueio</option><option value="pausa">Pausa</option></select></div>
+      </div>
+      <div class="fg"><label class="fl">Descrição *</label><textarea class="fc" id="oc-desc" rows="3"></textarea></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeModal('modal-ocorrencia')">Cancelar</button>
+      <button class="btn btn-primary" onclick="submitOcorrencia()">Registrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- REJEITAR APROVAÇÃO -->
+<div class="modal-ov hidden" id="modal-rejeitar">
+  <div class="modal">
+    <div class="modal-hdr">
+      <div><div class="modal-title">Rejeitar Aprovação</div><div class="modal-sub" id="rejeitar-sub">—</div></div>
+      <button class="modal-close" onclick="closeModal('modal-rejeitar')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="rejeitar-id">
+      <div class="fg"><label class="fl">Justificativa *</label><textarea class="fc" id="rejeitar-just" rows="3" placeholder="Explique o motivo da rejeição..."></textarea></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeModal('modal-rejeitar')">Cancelar</button>
+      <button class="btn btn-danger" onclick="submitRejeitar()">Rejeitar</button>
+    </div>
+  </div>
+</div>
+
+<!-- DETALHE DA OBRA -->
+<div class="modal-ov hidden" id="modal-detalhe">
+  <div class="modal mxl">
+    <div class="modal-hdr">
+      <div><div class="modal-title" id="detalhe-title">Detalhe da Obra</div><div class="modal-sub" id="detalhe-sub">—</div></div>
+      <button class="modal-close" onclick="closeModal('modal-detalhe')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="modal-body" id="detalhe-body">
+      <div class="loading-state"><div class="spinner"></div></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeModal('modal-detalhe')">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL CONFIRMAÇÃO (substitui confirm() nativo) -->
+<div class="modal-ov hidden" id="modal-confirm">
+  <div class="modal" style="max-width:400px">
+    <div class="modal-hdr">
+      <div><div class="modal-title" id="confirm-title">Confirmar ação</div></div>
+    </div>
+    <div class="modal-body">
+      <p id="confirm-msg" style="font-size:14px;color:var(--text);line-height:1.6"></p>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeModal('modal-confirm')">Cancelar</button>
+      <button class="btn btn-danger" id="btn-confirm-ok" onclick="_confirmExec()">Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<!-- TELA DE MANUTENÇÃO -->
+<div id="maintenanceScreen" class="hidden" style="position:fixed;inset:0;z-index:999;background:var(--navy);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px">
+  <div style="font-size:48px">🔧</div>
+  <div style="font-family:var(--fh);font-size:20px;font-weight:700;color:#fff">Sistema em Manutenção</div>
+  <div id="maintenance-msg" style="color:rgba(255,255,255,.6);font-size:14px;text-align:center;max-width:360px"></div>
+  <button class="btn-login" style="width:auto;padding:10px 28px;margin-top:8px" onclick="doLogout()">Voltar ao Login</button>
+</div>
+
+<!-- RESOLVER OCORRÊNCIA -->
+<div class="modal-ov hidden" id="modal-resolver-oc">
+  <div class="modal" style="max-width:440px">
+    <div class="modal-hdr">
+      <div><div class="modal-title">Resolver Ocorrência</div></div>
+      <button class="modal-close" onclick="closeModal('modal-resolver-oc')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="resolverOcId">
+      <div class="fg"><label class="fl">Descrição da Resolução *</label><textarea class="fc" id="resolverOcTexto" rows="3" placeholder="Descreva como a ocorrência foi resolvida..."></textarea></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeModal('modal-resolver-oc')">Cancelar</button>
+      <button class="btn btn-success" onclick="submitResolverOc()">✓ Resolver</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toastContainer"></div>

@@ -1,0 +1,64 @@
+<script>
+// NAVEGAÇÃO
+// =============================================
+const pageLabels = {
+  dashboard:'Dashboard', obras:'Obras', kanban:'Kanban',
+  gantt:'Cronograma', planilha:'Planilha', portal:'Portal do Setor',
+  aprovacoes:'Aprovações', ocorrencias:'Ocorrências', historico:'Histórico',
+  audit:'Auditoria', etapas:'Etapas', setores:'Setores',
+  usuarios:'Usuários', config:'Configurações',
+  system_status:'Status do Sistema'
+};
+
+function nav(page) {
+  APP.page = page;
+  // Update sidebar
+  document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+  const navEl = document.querySelector(`[data-page="${page}"]`);
+  if (navEl) navEl.classList.add('active');
+  // Update sections
+  document.querySelectorAll('.sec').forEach(el => el.classList.remove('active'));
+  const sec = $('sec-' + page);
+  if (sec) sec.classList.add('active');
+  // Update topbar
+  $('topbarTitle').textContent = pageLabels[page] || page;
+  // Set topbar action button
+  renderTopbarAction(page);
+  // Load page content
+  loadPage(page);
+}
+
+function renderTopbarAction(page) {
+  const area = $('topbarAction');
+  const actions = {
+    obras: `<button class="btn btn-primary btn-sm" onclick="openCreateObra()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg> Nova Obra</button>`,
+    etapas: `<button class="btn btn-primary btn-sm" onclick="openEtapa()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg> Nova Etapa</button>`,
+    setores: `<button class="btn btn-primary btn-sm" onclick="openSetor()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg> Novo Setor</button>`,
+    usuarios: `<button class="btn btn-primary btn-sm" onclick="openUsuario()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg> Novo Usuário</button>`,
+    ocorrencias: `<button class="btn btn-primary btn-sm" onclick="openOcorrencia()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg> Nova Ocorrência</button>`,
+    portal: `<button class="btn btn-ghost btn-sm" onclick="loadPortal()">↺ Atualizar</button>`,
+  };
+  area.innerHTML = actions[page] || '';
+}
+
+function loadPage(page) {
+  const loaders = {
+    dashboard: loadDashboard,
+    obras: loadObras,
+    kanban: loadKanban,
+    gantt: loadGantt,
+    planilha: loadPlanilha,
+    portal: loadPortal,
+    aprovacoes: loadAprovacoes,
+    ocorrencias: loadOcorrencias,
+    historico: loadHistorico,
+    audit: loadAudit,
+    etapas: loadEtapas,
+    setores: loadSetores,
+    usuarios: loadUsuarios,
+    config: loadConfig
+  };
+  if (loaders[page]) loaders[page]();
+}
+
+</script>

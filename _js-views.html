@@ -1,0 +1,182 @@
+<script>
+// KANBAN
+// =============================================
+function loadKanban() {
+  const el = $('kanban-content');
+  el.innerHTML = loadHtml();
+  google.script.run
+    .withSuccessHandler(r => {
+      if (r.error) { el.innerHTML = errHtml(r.error); return; }
+      renderKanban(r.colunas || [], el);
+    })
+    .withFailureHandler(e => { el.innerHTML = errHtml(e.message); })
+    .getPageData(APP.token, 'kanban', {});
+}
+
+function renderKanban(cols, el) {
+  el.innerHTML = `<div class="kanban-wrap"><div class="kanban-board">${cols.map(col => `
+    <div class="k-col">
+      <div class="k-col-hdr">
+        <div><div class="k-col-nome">${col.nome}</div>${col.setor?`<div class="k-col-setor">${col.setor}</div>`:''}</div>
+        <div class="k-count">${col.cards.length}</div>
+      </div>
+      <div class="k-cards">${col.cards.map(c => {
+        const dl = c.diasRestantes;
+        const dlClass = dl === null ? 'ok' : dl < 0 ? 'atrasado' : dl <= 3 ? 'critico' : dl <= 7 ? 'urgente' : 'ok';
+        const dlTxt = dl === null ? '' : dl < 0 ? `${Math.abs(dl)}d atraso` : dl === 0 ? 'Vence hoje' : `${dl}d restantes`;
+        return `<div class="k-card ${c.alerta}" onclick="openDetalhe('${c.id}')">
+          <div class="k-nome">${esc(c.nome)}</div>
+          <div class="k-prog"><div class="k-prog-lbl">${c.perc}% — ${c.etapaNum}/${c.totalEtapas} etapas</div><div class="prog-bar"><div class="prog-fill" style="width:${c.perc}%"></div></div></div>
+          <div class="k-meta">${c.setor?`<span class="k-tag">${esc(c.setor)}</span>`:''} ${c.responsavel?`<span class="k-tag">${esc(c.responsavel)}</span>`:''}</div>
+          ${dlTxt?`<div class="k-deadline ${dlClass}">⏱ ${dlTxt}</div>`:''}
+        </div>`;
+      }).join('')}</div>
+    </div>`).join('')}</div></div>`;
+}
+
+// =============================================
+// GANTT
+// =============================================
+function loadGantt() {
+  const el = $('gantt-content');
+  el.innerHTML = loadHtml();
+  google.script.run
+    .withSuccessHandler(r => {
+      if (r.error) { el.innerHTML = errHtml(r.error); return; }
+      renderGantt(r.obras || [], el);
+    })
+    .withFailureHandler(e => { el.innerHTML = errHtml(e.message); })
+    .getPageData(APP.token, 'gantt', {});
+}
+
+function renderGantt(obras, el) {
+  if (!obras.length) { el.innerHTML = '<div class="empty-state" style="padding:52px"><div class="empty-icon">📅</div><div class="empty-txt">Nenhuma obra cadastrada</div></div>'; return; }
+  const hoje = new Date();
+  // Calcular min e max datas
+  let minD = new Date('2099-01-01'), maxD = new Date('2000-01-01');
+  obras.forEach(o => {
+    o.etapas.forEach(e => {
+      if (e.inicioProgr) { const d=new Date(e.inicioProgr); if(d<minD) minD=d; }
+      if (e.fimProgr)   { const d=new Date(e.fimProgr);   if(d>maxD) maxD=d; }
+    });
+    if (o.dataInicio) { const d=new Date(o.dataInicio); if(d<minD) minD=d; }
+  });
+  minD.setDate(minD.getDate()-3);
+  maxD.setDate(maxD.getDate()+7);
+  const total = (maxD-minD)/86400000;
+  const pct = d => { if(!d) return null; const v=Math.round(((new Date(d)-minD)/86400000)/total*100); return Math.min(100,Math.max(0,v)); };
+  const wd = d => { if(!d) return null; const v=Math.max(0.5,Math.round((Number(d)||7)/total*100)); return Math.min(100,v); };
+  // Meses header
+  const months = [];
+  let cur = new Date(minD.getFullYear(), minD.getMonth(), 1);
+  while(cur<=maxD) { months.push(cur.toLocaleString('pt-BR',{month:'short',year:'2-digit'})); cur=new Date(cur.getFullYear(),cur.getMonth()+1,1); }
+  const todayPct = pct(hoje);
+
+  el.innerHTML = `<div class="gantt-wrap"><div class="gantt-inner">
+    <div class="gantt-header">
+      <div class="gantt-lbl-col">Obra / Etapa</div>
+      <div class="gantt-timeline-hdr">${months.map(m=>`<div class="gantt-month-hdr">${m}</div>`).join('')}</div>
+    </div>
+    ${obras.map(o => o.etapas.map((e,ei) => {
+      const p = pct(e.inicioProgr);
+      const w = wd(e.prazoDias);
+      const pr = pct(e.inicioReal);
+      const wr = e.fimReal && e.inicioReal ? Math.max(0.5,Math.round(((new Date(e.fimReal)-new Date(e.inicioReal))/86400000)/total*100)) : null;
+      const isAtrasada = e.status === 'em_andamento' && e.fimProgr && new Date(e.fimProgr) < hoje;
+      const cls = isAtrasada ? 'atrasada' : e.status;
+      return `<div class="gantt-row">
+        <div class="gantt-row-lbl">
+          ${ei===0?`<div style="font-weight:700;font-size:12px;color:var(--navy)">${o.nome}</div>`:''}
+          <div class="gantt-row-sub">${e.nome} <span class="badge b-muted" style="font-size:9px">${e.setor||'—'}</span></div>
+        </div>
+        <div class="gantt-row-bars">
+          ${todayPct!==null?`<div class="gantt-today" style="left:${todayPct}%"></div>`:''}
+          <div class="gantt-etapa-row">
+            ${p!==null&&w?`<div class="g-bar ${cls}" style="left:${p}%;width:${w}%" title="${e.nome} · ${fmtDate(e.inicioProgr)} → ${fmtDate(e.fimProgr)}">${e.nome}</div>`:''}
+            ${pr!==null&&wr?`<div class="g-bar concluida" style="left:${pr}%;width:${wr}%;top:20px" title="Real: ${fmtDate(e.inicioReal)} → ${fmtDate(e.fimReal)}"></div>`:''}
+          </div>
+        </div>
+      </div>`;
+    }).join('')).join('')}
+  </div></div>`;
+}
+
+// =============================================
+// PLANILHA
+// =============================================
+function loadPlanilha() {
+  const el = $('planilha-content');
+  el.innerHTML = loadHtml();
+  google.script.run
+    .withSuccessHandler(r => {
+      if (r.error) { el.innerHTML = errHtml(r.error); return; }
+      renderPlanilha(r.rows || [], el);
+    })
+    .withFailureHandler(e => { el.innerHTML = errHtml(e.message); })
+    .getPageData(APP.token, 'planilha', {});
+}
+
+function renderPlanilha(rows, el) {
+  if (!rows.length) { el.innerHTML = '<div class="empty-state" style="padding:52px"><div class="empty-icon">📄</div><div class="empty-txt">Nenhuma obra cadastrada</div></div>'; return; }
+  el.innerHTML = `<div class="tbl-wrap"><table>
+    <thead><tr><th>Obra</th><th>Status</th><th>%</th><th>Etapa Atual</th><th>N/Total</th><th>Setor</th><th>Responsável</th><th>Início</th><th>Previsão</th><th>Conclusão</th><th>Dias Atraso</th></tr></thead>
+    <tbody>${rows.map(r=>`<tr style="cursor:pointer" onclick="openDetalhe('${r.id}')">
+      <td><b>${esc(r.Obra)}</b></td>
+      <td>${statusBadge(r.Status)}</td>
+      <td><div style="display:flex;align-items:center;gap:6px"><div class="prog-bar" style="width:60px"><div class="prog-fill ${r._alerta==='atrasado'?'d':''}" style="width:${r.Perc}%"></div></div><span style="font-size:11px">${r.Perc}%</span></div></td>
+      <td>${esc(r.EtapaAtual)}</td>
+      <td style="color:var(--muted);font-size:12px">${r.EtapaNum}</td>
+      <td>${esc(r.SetorAtual)}</td>
+      <td>${esc(r.Responsavel)}</td>
+      <td style="font-size:12px">${fmtDate(r.DataInicio)}</td>
+      <td style="font-size:12px">${fmtDate(r.DataPrevisao)}</td>
+      <td style="font-size:12px">${fmtDate(r.DataConclusao)}</td>
+      <td>${r.DiasAtraso>0?`<span class="badge b-danger">${r.DiasAtraso}d</span>`:'<span class="badge b-success">Em dia</span>'}</td>
+    </tr>`).join('')}</tbody>
+  </table></div>`;
+}
+
+// =============================================
+// PORTAL DO SETOR
+// =============================================
+function loadPortal() {
+  const el = $('portal-content');
+  el.innerHTML = loadHtml();
+  google.script.run
+    .withSuccessHandler(r => {
+      if (r.error) { el.innerHTML = errHtml(r.error); return; }
+      renderPortal(r.pendentes || [], el);
+    })
+    .withFailureHandler(e => { el.innerHTML = errHtml(e.message); })
+    .getPageData(APP.token, 'portal', {});
+}
+
+function renderPortal(pendentes, el) {
+  if (!pendentes.length) {
+    el.innerHTML = '<div class="empty-state" style="padding:60px"><div class="empty-icon">🎉</div><div class="empty-txt">Nenhuma etapa pendente no momento</div></div>'; return;
+  }
+  el.innerHTML = `<div class="portal-grid">${pendentes.map(p => {
+    const dl = p.diasRestantes;
+    const dlNum = dl === null ? '—' : Math.abs(dl);
+    const dlLbl = dl === null ? 'dias' : dl < 0 ? 'atraso' : 'dias';
+    return `<div class="pcard ${p.alerta}" onclick="openConcluir('${p.etapaObraId}','${p.obraId}','${esc(p.obraNome)}','${esc(p.etapaNome)}','${fmtDate(p.dataFimProgr)}',${p.evidenciaObrigatoria},${p.aprovacaoAdmin})">
+      <div class="p-days">
+        <div class="p-days-num">${dlNum}</div>
+        <div class="p-days-lbl">${dlLbl}</div>
+      </div>
+      <div class="p-info">
+        <div class="p-obra">${p.obraNome}</div>
+        <div class="p-etapa">${p.etapaNome}</div>
+        <div class="p-meta">
+          ${p.setorNome?`<span>📍 ${p.setorNome}</span>`:''}
+          ${p.responsavel?`<span>👤 ${p.responsavel}</span>`:''}
+          <span>⏱ ${p.prazoDias} dias de prazo</span>
+          ${p.evidenciaObrigatoria?'<span class="badge b-info">📎 Evidência obrigatória</span>':''}
+          ${p.aprovacaoAdmin?'<span class="badge b-warning">🔒 Requer aprovação</span>':''}
+        </div>
+      </div>
+    </div>`;
+  }).join('')}</div>`;
+}
+
+</script>

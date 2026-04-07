@@ -1,0 +1,259 @@
+<script>
+// ETAPAS TEMPLATE (admin)
+// =============================================
+function loadEtapas() {
+  const el = $('etapas-content');
+  el.innerHTML = loadHtml();
+  google.script.run
+    .withSuccessHandler(r => {
+      if (r.error) { el.innerHTML = errHtml(r.error); return; }
+      renderEtapasList(r.etapas || [], el);
+    })
+    .withFailureHandler(e => { el.innerHTML = errHtml(e.message); })
+    .getPageData(APP.token, 'etapas_list', {});
+}
+
+function renderEtapasList(etapas, el) {
+  el.innerHTML = `<div class="card-header"><div class="card-title">Etapas do Template</div><span class="badge b-muted">${etapas.length} etapas</span></div>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>Ordem</th><th>Nome</th><th>Setor</th><th>Responsável</th><th>Prazo</th><th>Governança</th><th>Ações</th></tr></thead>
+    <tbody>${etapas.map((e,i)=>`<tr>
+      <td style="color:var(--muted);font-size:12px">#${i+1}</td>
+      <td><b>${esc(e.Nome)}</b>${e.Descricao?`<br><span style="font-size:11px;color:var(--muted)">${esc(e.Descricao)}</span>`:''}</td>
+      <td>${esc(e.SetorNome||'—')}</td>
+      <td>${esc(e.Responsavel||'—')}</td>
+      <td><span class="badge b-navy">${e.PrazoDias||7}d</span></td>
+      <td>${(e.EvidenciaObrigatoria===true||e.EvidenciaObrigatoria==='TRUE')?'<span class="badge b-info">📎 Evidência</span>':''} ${(e.AprovacaoAdmin===true||e.AprovacaoAdmin==='TRUE')?'<span class="badge b-warning">🔒 Aprovação</span>':''}</td>
+      <td><div class="td-act">
+        <button class="btn btn-ghost btn-xs" onclick="openEtapa('${e.ID}','${esc(e.Nome)}','${e.SetorID||''}','${esc(e.SetorNome||'')}','${esc(e.Responsavel||'')}',${e.PrazoDias||7},'${esc(e.Descricao||'')}',${e.EvidenciaObrigatoria===true||e.EvidenciaObrigatoria==='TRUE'},${e.AprovacaoAdmin===true||e.AprovacaoAdmin==='TRUE'})">Editar</button>
+        <button class="btn btn-danger btn-xs" onclick="delEtapa('${e.ID}')">Excluir</button>
+      </div></td>
+    </tr>`).join('')}
+    ${!etapas.length?'<tr><td colspan="7"><div class="empty-state" style="padding:32px">Nenhuma etapa cadastrada</div></td></tr>':''}
+    </tbody>
+  </table></div>`;
+}
+
+
+// ETAPAS TEMPLATE MODALS
+// =============================================
+function openEtapa(id, nome, setorId, setorNome, resp, prazo, desc, evid, aprov) {
+  $('etapa-id').value = id || '';
+  $('etapa-nome').value = nome || '';
+  $('etapa-responsavel').value = resp || '';
+  $('etapa-prazo').value = prazo || 7;
+  $('etapa-desc').value = desc || '';
+  $('etapa-evid').checked = evid || false;
+  $('etapa-aprov').checked = aprov || false;
+  $('etapa-setor').value = setorId || '';
+  $('etapa-modal-title').textContent = id ? 'Editar Etapa' : 'Nova Etapa';
+  openModal('modal-etapa');
+}
+
+function submitEtapa() {
+  const setorEl = $('etapa-setor');
+  const obj = {
+    id: $('etapa-id').value || null,
+    nome: $('etapa-nome').value.trim(),
+    setorId: setorEl.value,
+    setorNome: setorEl.selectedOptions[0]?.text?.replace('— Sem setor —','') || '',
+    responsavel: $('etapa-responsavel').value,
+    prazoDias: Number($('etapa-prazo').value) || 7,
+    descricao: $('etapa-desc').value,
+    evidenciaObrigatoria: $('etapa-evid').checked,
+    aprovacaoAdmin: $('etapa-aprov').checked
+  };
+  if (!obj.nome) { toast('Nome obrigatório','error'); return; }
+  if (!obj.id) obj.id = undefined;
+  call('saveEtapaTemplate', [APP.token, obj],
+    r => {
+      toast('Etapa salva!','success');
+      closeModal('modal-etapa');
+      bustCache('etapas_list::{}'); bustCache('init_data::{}');
+      // Refresh etapas in memory
+      gsd('init_data', {}, d => { APP.etapas = d.etapas || []; APP.setores = d.setores || []; });
+      if (APP.page === 'etapas') loadEtapas();
+    }, null, 'btn-save-etapa');
+}
+
+function delEtapa(id) {
+  confirmar('Excluir esta etapa do template?',
+    () => { call('deleteEtapaTemplate', [APP.token, id], r => { toast('Etapa excluída','success'); bustCache('etapas_list::{}'); bustCache('init_data::{}'); loadEtapas(); }); });
+}
+
+
+// SETORES (admin)
+// =============================================
+function loadSetores() {
+  const el = $('setores-content');
+  el.innerHTML = loadHtml();
+  google.script.run
+    .withSuccessHandler(r => {
+      if (r.error) { el.innerHTML = errHtml(r.error); return; }
+      const setores = r.setores || [];
+      el.innerHTML = `<div class="card-header"><div class="card-title">Setores</div><span class="badge b-muted">${setores.length}</span></div>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Nome</th><th>Código</th><th>Cor</th><th>Ações</th></tr></thead>
+        <tbody>${setores.map(s=>`<tr>
+          <td><b>${esc(s.Nome)}</b></td>
+          <td><span class="badge b-navy">${s.Codigo||'—'}</span></td>
+          <td><div style="display:flex;align-items:center;gap:8px"><div style="width:20px;height:20px;border-radius:4px;background:${s.Cor||'#999'};border:1px solid var(--border)"></div>${s.Cor||'—'}</div></td>
+          <td><div class="td-act">
+            <button class="btn btn-ghost btn-xs" onclick="openSetor('${s.ID}','${esc(s.Nome)}','${s.Codigo||''}','${s.Cor||'#0A2E4A'}')">Editar</button>
+            <button class="btn btn-danger btn-xs" onclick="delSetor('${s.ID}')">Excluir</button>
+          </div></td>
+        </tr>`).join('')}
+        ${!setores.length?'<tr><td colspan="4"><div class="empty-state" style="padding:32px">Nenhum setor cadastrado</div></td></tr>':''}
+        </tbody>
+      </table></div>`;
+    })
+    .withFailureHandler(e => { el.innerHTML = errHtml(e.message); })
+    .getPageData(APP.token, 'setores_list', {});
+}
+
+
+// SETORES MODALS
+// =============================================
+function openSetor(id, nome, codigo, cor) {
+  $('setor-id').value = id || '';
+  $('setor-nome').value = nome || '';
+  $('setor-codigo').value = codigo || '';
+  $('setor-cor').value = cor || '#0A2E4A';
+  $('setor-modal-title').textContent = id ? 'Editar Setor' : 'Novo Setor';
+  openModal('modal-setor');
+}
+
+function submitSetor() {
+  const obj = { id: $('setor-id').value||null, nome: $('setor-nome').value.trim(), codigo: $('setor-codigo').value, cor: $('setor-cor').value };
+  if (!obj.nome) { toast('Nome obrigatório','error'); return; }
+  call('saveSetor', [APP.token, obj],
+    r => { toast('Setor salvo!','success'); closeModal('modal-setor'); bustCache('setores_list::{}'); bustCache('init_data::{}'); gsd('init_data',{},(d)=>{APP.setores=d.setores||[];populateSetoresDropdowns();}); if(APP.page==='setores') loadSetores(); });
+}
+
+function delSetor(id) {
+  confirmar('Excluir este setor?',
+    () => { call('deleteSetor', [APP.token, id], r => { toast('Setor excluído','success'); bustCache('setores_list::{}'); bustCache('init_data::{}'); loadSetores(); }); });
+}
+
+
+// USUÁRIOS (admin)
+// =============================================
+function loadUsuarios() {
+  const el = $('usuarios-content');
+  el.innerHTML = loadHtml();
+  google.script.run
+    .withSuccessHandler(r => {
+      if (r.error) { el.innerHTML = errHtml(r.error); return; }
+      const usu = r.usuarios || [];
+      el.innerHTML = `<div class="card-header"><div class="card-title">Usuários</div><span class="badge b-muted">${usu.length}</span></div>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Setor</th><th>Email Notif.</th><th>Ativo</th><th>Ações</th></tr></thead>
+        <tbody>${usu.map(u=>`<tr>
+          <td><b>${esc(u.Nome)}</b></td>
+          <td>${esc(u.Email)}</td>
+          <td><span class="badge ${u.Perfil==='admin'?'b-danger':u.Perfil==='setor'?'b-teal':'b-muted'}">${u.Perfil}</span></td>
+          <td>${esc(u.SetorNome||'—')}</td>
+          <td>${u.EmailNotif?'<span class="badge b-success">Sim</span>':'<span class="badge b-muted">Não</span>'}</td>
+          <td>${u.Ativo?'<span class="badge b-success">Ativo</span>':'<span class="badge b-danger">Inativo</span>'}</td>
+          <td><div class="td-act">
+            <button class="btn btn-ghost btn-xs" onclick="openUsuario('${u.ID}','${esc(u.Nome)}','${u.Email}','${u.Perfil}','${u.SetorID||''}','${esc(u.SetorNome||'')}',${u.EmailNotif?true:false},${u.Ativo?true:false})">Editar</button>
+            <button class="btn btn-danger btn-xs" onclick="delUsuario('${u.ID}')">Excluir</button>
+          </div></td>
+        </tr>`).join('')}
+        ${!usu.length?'<tr><td colspan="7"><div class="empty-state" style="padding:32px">Nenhum usuário</div></td></tr>':''}
+        </tbody>
+      </table></div>`;
+    })
+    .withFailureHandler(e => { el.innerHTML = errHtml(e.message); })
+    .getPageData(APP.token, 'usuarios_list', {});
+}
+
+
+// USUÁRIOS MODALS
+// =============================================
+function openUsuario(id, nome, email, perfil, setorId, setorNome, emailNotif, ativo) {
+  $('usuario-id').value = id || '';
+  $('usuario-nome').value = nome || '';
+  $('usuario-email').value = email || '';
+  $('usuario-perfil').value = perfil || 'setor';
+  $('usuario-setor').value = setorId || '';
+  $('usuario-email-notif').checked = emailNotif || false;
+  // CORREÇÃO: definir checkbox ativo corretamente
+  $('usuario-ativo').checked = ativo !== false;
+  $('usuario-senha').value = '';
+  $('senha-lbl').textContent = id ? 'Nova Senha (deixe em branco para manter)' : 'Senha *';
+  $('usuario-modal-title').textContent = id ? 'Editar Usuário' : 'Novo Usuário';
+  openModal('modal-usuario');
+}
+
+function submitUsuario() {
+  const setorEl = $('usuario-setor');
+  const obj = {
+    id: $('usuario-id').value || null,
+    nome: $('usuario-nome').value.trim(),
+    email: $('usuario-email').value.trim(),
+    perfil: $('usuario-perfil').value,
+    setorId: setorEl.value,
+    setorNome: setorEl.selectedOptions[0]?.text?.replace('— Sem setor —','') || '',
+    emailNotif: $('usuario-email-notif').checked,
+    // CORREÇÃO: ativo lido do checkbox, não hardcoded como true
+    ativo: $('usuario-ativo').checked
+  };
+  if (!obj.id) { obj.senha = $('usuario-senha').value; }
+  else if ($('usuario-senha').value) { obj.novaSenha = $('usuario-senha').value; }
+  if (!obj.nome || !obj.email) { toast('Nome e e-mail obrigatórios','error'); return; }
+  call('saveUsuario', [APP.token, obj],
+    r => { toast('Usuário salvo!','success'); closeModal('modal-usuario'); bustCache('usuarios_list::{}'); loadUsuarios(); });
+}
+
+function delUsuario(id) {
+  confirmar('Excluir este usuário?',
+    () => { call('deleteUsuario', [APP.token, id], r => { toast('Usuário excluído','success'); bustCache('usuarios_list::{}'); loadUsuarios(); }); });
+}
+
+
+// CONFIG (admin)
+// =============================================
+function loadConfig() {
+  const el = $('config-content');
+  el.innerHTML = loadHtml();
+  google.script.run
+    .withSuccessHandler(r => {
+      if (r.error) { el.innerHTML = errHtml(r.error); return; }
+      const c = r.config || {};
+      el.innerHTML = `<div class="card">
+        <div class="card-header"><div class="card-title">Configurações do Sistema</div></div>
+        <div class="card-body">
+          <div class="form-row">
+            <div class="fg"><label class="fl">E-mail do Administrador</label><input class="fc" id="cfg-email" value="${c.emailAdmin||''}"></div>
+            <div class="fg"><label class="fl">Nome do Hospital</label><input class="fc" id="cfg-nome" value="${c.nomeHospital||'Hospital da Baleia'}"></div>
+          </div>
+          <div class="form-row">
+            <div class="fg"><label class="fl">Alerta (dias antes) — Nível 1</label><input class="fc" type="number" id="cfg-alert1" value="${c.alertaDias1||3}" min="1"></div>
+            <div class="fg"><label class="fl">Alerta (dias antes) — Nível 2</label><input class="fc" type="number" id="cfg-alert2" value="${c.alertaDias2||7}" min="1"></div>
+          </div>
+          <div class="fg">
+            <label class="form-check">
+              <input type="checkbox" id="cfg-notif" ${c.notificacoesAtivas==='true'?'checked':''}> Ativar notificações por e-mail (MailApp)
+            </label>
+          </div>
+          <button class="btn btn-primary" onclick="submitConfig()">Salvar Configurações</button>
+        </div>
+      </div>`;
+    })
+    .withFailureHandler(e => { el.innerHTML = errHtml(e.message); })
+    .getPageData(APP.token, 'config_data', {});
+}
+
+function submitConfig() {
+  const cfg = {
+    emailAdmin: $('cfg-email').value,
+    nomeHospital: $('cfg-nome').value,
+    alertaDias1: $('cfg-alert1').value,
+    alertaDias2: $('cfg-alert2').value,
+    notificacoesAtivas: $('cfg-notif').checked ? 'true' : 'false'
+  };
+  call('saveConfig', [APP.token, cfg], r => { toast('Configurações salvas!','success'); bustCache('config_data::{}'); });
+}
+
+</script>

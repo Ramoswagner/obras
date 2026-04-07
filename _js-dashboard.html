@@ -1,0 +1,105 @@
+<script>
+// DASHBOARD
+// =============================================
+let dashData = null;
+
+function dashTab(tab, btn) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('#sec-dashboard .tab-content').forEach(el => el.classList.remove('active'));
+  $('tab-dash-' + tab).classList.add('active');
+  // Always try to load; loadDashboard has its own guard via gsd cache
+  if (tab === 'geral') loadDashboard();
+}
+
+function loadDashboard() {
+  gsd('dashboard', {}, r => {
+    if (!r || !r.kpis) return;
+    dashData = r;
+    const sel = $('dashObraSelect');
+    const obras = r.porObra || [];
+    sel.innerHTML = '<option value="">— Selecione uma obra —</option>' +
+      obras.map(o => `<option value="${o.id}">${o.nome}</option>`).join('');
+    APP.obras = obras;
+    renderDashGeral(r);
+  });
+}
+
+function renderDashGeral(r) {
+  if (!r || !r.kpis) return;
+  const k = r.kpis;
+  $('dash-kpis').innerHTML = `
+    <div class="kpi"><div class="kpi-lbl">Total de Obras</div><div class="kpi-val">${k.total}</div><div class="kpi-sub">${k.ativas} ativas · ${k.concluidas} concluídas</div><div class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/></svg></div></div>
+    <div class="kpi s"><div class="kpi-lbl">Concluídas</div><div class="kpi-val">${k.concluidas}</div><div class="kpi-sub">${k.sla}% de conclusão média</div><div class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></div></div>
+    <div class="kpi ${k.atrasadas>0?'d':''}"><div class="kpi-lbl">Obras Atrasadas</div><div class="kpi-val">${k.atrasadas}</div><div class="kpi-sub">${k.etapasAtrasadas} etapas em atraso</div><div class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div></div>
+    <div class="kpi ${k.ocAbertas>0?'w':''}"><div class="kpi-lbl">Ocorrências Abertas</div><div class="kpi-val">${k.ocAbertas}</div><div class="kpi-sub">Requerem atenção</div><div class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg></div></div>
+    <div class="kpi ${k.aprovPend>0?'i':''}"><div class="kpi-lbl">Aprovações Pendentes</div><div class="kpi-val">${k.aprovPend}</div><div class="kpi-sub">Aguardando decisão</div><div class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"/></svg></div></div>
+  `;
+
+  // Chart: conclusões por mês
+  const meses = r.meses || [];
+  renderChart('chartMeses', 'bar', meses.map(m=>m.mes), meses.map(m=>m.total), 'Conclusões');
+
+  // Alertas
+  const alertas = r.alertas || [];
+  $('alertCount').textContent = alertas.length;
+  $('alertCount').className = 'badge ' + (alertas.length > 0 ? 'b-danger' : 'b-muted');
+  $('dash-alertas').innerHTML = alertas.length ? alertas.map(a => `
+    <div class="alert-row ${a.atrasada?'atrasado':a.dias<=3?'critico':a.dias<=7?'urgente':''}">
+      <div class="alert-dias">${Math.abs(a.dias)}</div>
+      <div class="alert-info">
+        <div class="alert-obra">${esc(a.obraNome)}</div>
+        <div class="alert-etapa">${esc(a.etapaNome)}</div>
+        <div class="alert-setor">${a.atrasada?'Atrasada há '+Math.abs(a.dias)+'d':'Vence em '+a.dias+'d'} · ${a.setor||'—'}</div>
+      </div>
+    </div>`) .join('') :
+    '<div class="empty-state" style="padding:28px"><div class="empty-icon">✅</div><div class="empty-txt">Sem alertas críticos</div></div>';
+
+  // Obras resumo
+  const obras = r.porObra || [];
+  $('dash-obras-table').innerHTML = obras.length ? `<table>
+    <thead><tr><th>Obra</th><th>Status</th><th>Progresso</th><th>Etapa Atual</th><th>Setor</th><th>Atraso</th><th>Previsão</th></tr></thead>
+    <tbody>${obras.map(o=>`<tr style="cursor:pointer" onclick="openDetalhe('${o.id}')">
+      <td><b>${esc(o.nome)}</b></td>
+      <td>${statusBadge(o.status)}</td>
+      <td style="min-width:120px"><div style="display:flex;align-items:center;gap:8px"><div class="prog-bar" style="flex:1"><div class="prog-fill ${o.diasAtraso>0?'d':''}" style="width:${o.perc}%"></div></div><span style="font-size:11px;color:var(--muted);white-space:nowrap">${o.perc}%</span></div></td>
+      <td>${o.etapaAtual||'—'} <span style="color:var(--muted);font-size:11px">${o.etapaNum}/${o.totalEtapas}</span></td>
+      <td>${o.setor||'—'}</td>
+      <td>${o.diasAtraso>0?`<span class="badge b-danger">${o.diasAtraso}d</span>`:'<span class="badge b-success">Em dia</span>'}</td>
+      <td style="font-size:12px">${fmtDate(o.dataPrevisao)}</td>
+    </tr>`).join('')}</tbody>
+  </table>` : '<div class="empty-state" style="padding:32px"><div class="empty-icon">🏗️</div><div class="empty-txt">Nenhuma obra cadastrada</div></div>';
+}
+
+function renderChart(canvasId, type, labels, data, label) {
+  if (APP.charts[canvasId]) { APP.charts[canvasId].destroy(); }
+  const ctx = $(canvasId);
+  if (!ctx) return;
+  APP.charts[canvasId] = new Chart(ctx, {
+    type, data: {
+      labels,
+      datasets: [{ label, data,
+        backgroundColor: type === 'bar' ? 'rgba(0,169,157,.7)' : 'rgba(0,169,157,.1)',
+        borderColor: 'rgba(0,169,157,1)',
+        borderWidth: type === 'bar' ? 0 : 2,
+        borderRadius: 6
+      }]
+    },
+    options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+      scales:{ y:{beginAtZero:true,ticks:{stepSize:1},grid:{color:'rgba(0,0,0,.06)'}}, x:{grid:{display:false}} } }
+  });
+}
+
+function loadDashObra(obraId) {
+  if (!obraId) { $('dash-obra-detail').innerHTML = '<div class="empty-state"><div class="empty-icon">🏗️</div><div class="empty-txt">Selecione uma obra acima</div></div>'; return; }
+  $('dash-obra-detail').innerHTML = loadHtml();
+  gsd('dashboard', { obraId }, r => {
+    if (r.obraDetail && !r.obraDetail.error) {
+      $('dash-obra-detail').innerHTML = renderDetalheHtml(r.obraDetail);
+    } else {
+      $('dash-obra-detail').innerHTML = errHtml(r.obraDetail ? r.obraDetail.error : 'Erro');
+    }
+  });
+}
+
+</script>

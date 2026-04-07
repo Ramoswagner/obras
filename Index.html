@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Obras — Hospital da Baleia</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Figtree:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+<?!= HtmlService.createHtmlOutputFromFile('_styles').getContent(); ?>
+
+</head>
+<body>
+
+<!-- ── LOGIN ──────────────────────────────────────────── -->
+<?!= HtmlService.createHtmlOutputFromFile('_login').getContent(); ?>
+
+<!-- ── APP LAYOUT ──────────────────────────────────────── -->
+<div id="appLayout" class="hidden">
+
+  <?!= HtmlService.createHtmlOutputFromFile('_sidebar').getContent(); ?>
+
+  <div class="main-area">
+
+    <?!= HtmlService.createHtmlOutputFromFile('_header').getContent(); ?>
+
+    <?!= HtmlService.createHtmlOutputFromFile('_sections').getContent(); ?>
+
+  </div><!-- /main-area -->
+</div><!-- /appLayout -->
+
+<!-- ── MODAIS E TOAST ───────────────────────────────────── -->
+<?!= HtmlService.createHtmlOutputFromFile('_modais').getContent(); ?>
+
+<!-- ══════════════════════════════════════════════════════
+     JAVASCRIPT — ORDEM OBRIGATÓRIA
+     1. _js-core   → APP, gsd, call, utils (base de tudo)
+     2. _js-auth   → login, sessão, initApp
+     3. _js-nav    → navegação entre seções
+     4+. módulos   → qualquer ordem entre si
+     ══════════════════════════════════════════════════════ -->
+<?!= HtmlService.createHtmlOutputFromFile('_js-core').getContent(); ?>
+<?!= HtmlService.createHtmlOutputFromFile('_js-auth').getContent(); ?>
+<?!= HtmlService.createHtmlOutputFromFile('_js-nav').getContent(); ?>
+<?!= HtmlService.createHtmlOutputFromFile('_js-dashboard').getContent(); ?>
+<?!= HtmlService.createHtmlOutputFromFile('_js-obras').getContent(); ?>
+<?!= HtmlService.createHtmlOutputFromFile('_js-views').getContent(); ?>
+<?!= HtmlService.createHtmlOutputFromFile('_js-etapas').getContent(); ?>
+<?!= HtmlService.createHtmlOutputFromFile('_js-aprovacoes').getContent(); ?>
+<?!= HtmlService.createHtmlOutputFromFile('_js-operacao').getContent(); ?>
+<?!= HtmlService.createHtmlOutputFromFile('_js-admin').getContent(); ?>
+
+</body>
+</html>

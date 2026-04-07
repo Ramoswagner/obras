@@ -1,0 +1,63 @@
+<aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="sidebar-logo-text">🏥 Hospital da Baleia</div>
+      <div class="sidebar-logo-sub">Obras &amp; Projetos v3</div>
+    </div>
+    <nav class="nav-wrap">
+      <div class="nav-lbl">Principal</div>
+      <div class="nav-item active" onclick="nav('dashboard')" data-page="dashboard">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z"/></svg> Dashboard
+      </div>
+      <div class="nav-item" onclick="nav('obras')" data-page="obras">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/></svg> Obras
+      </div>
+      <div class="nav-item" onclick="nav('kanban')" data-page="kanban">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3h5v18H3zm8 0h5v11h-5zm8 0h5v14h-5z"/></svg> Kanban
+      </div>
+      <div class="nav-item" onclick="nav('gantt')" data-page="gantt">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6h10M3 12h14M3 18h8"/></svg> Cronograma
+      </div>
+      <div class="nav-item" onclick="nav('planilha')" data-page="planilha">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18"/></svg> Planilha
+      </div>
+      <div class="nav-lbl">Operação</div>
+      <div class="nav-item" onclick="nav('portal')" data-page="portal">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg> Portal do Setor
+      </div>
+      <div class="nav-item" onclick="nav('aprovacoes')" data-page="aprovacoes" id="navAprov">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"/></svg> Aprovações <span class="nav-badge hidden" id="badgeAprov">0</span>
+      </div>
+      <div class="nav-item" onclick="nav('ocorrencias')" data-page="ocorrencias">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg> Ocorrências
+      </div>
+      <div class="nav-item" onclick="nav('historico')" data-page="historico">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg> Histórico
+      </div>
+      <div class="nav-lbl admin-only">Administração</div>
+      <div class="nav-item admin-only" onclick="nav('etapas')" data-page="etapas">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h16M4 18h7"/></svg> Etapas
+      </div>
+      <div class="nav-item admin-only" onclick="nav('setores')" data-page="setores">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 12m-8 0a8 8 0 1016 0 8 8 0 00-16 0M12 12m-3 0a3 3 0 106 0 3 3 0 00-6 0"/></svg> Setores
+      </div>
+      <div class="nav-item admin-only" onclick="nav('usuarios')" data-page="usuarios">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2M9 7a4 4 0 100 8 4 4 0 000-8zM23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg> Usuários
+      </div>
+      <div class="nav-item admin-only" onclick="nav('audit')" data-page="audit">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg> Auditoria
+      </div>
+      <div class="nav-item admin-only" onclick="nav('config')" data-page="config">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg> Configurações
+      </div>
+    </nav>
+    <div class="sidebar-user">
+      <div class="user-av" id="userAv">?</div>
+      <div style="flex:1;min-width:0">
+        <div class="user-name" id="userName">—</div>
+        <div class="user-role" id="userRole">—</div>
+      </div>
+      <button class="btn-logout" onclick="doLogout()" title="Sair">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+      </button>
+    </div>
+  </aside>

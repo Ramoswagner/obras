@@ -1,0 +1,151 @@
+<script>
+// =============================================
+// APP STATE
+// =============================================
+const APP = {
+  token: null,
+  user: null,
+  page: 'dashboard',
+  etapas: [],    // template etapas (from init)
+  setores: [],   // from init
+  obras: [],     // basic list (from init dash)
+  cache: {},     // { key: { data, ts } }
+  charts: {},    // Chart.js instances
+  pendAprov: 0,
+  ocAbertas: 0,
+  _pollTimer: null,  // MELHORIA: polling de notificações
+  _histPage: 1,      // MELHORIA: paginação histórico
+  _auditPage: 1      // MELHORIA: paginação auditoria
+};
+
+// =============================================
+// HELPERS API
+// =============================================
+const $ = id => document.getElementById(id);
+
+// MELHORIA: chave de cache com separador explícito
+function gsd(page, params, cb) {
+  const key = page + '::' + JSON.stringify(params || {});
+  const hit = APP.cache[key];
+  if (hit && hit.data && (Date.now() - hit.ts < 90000)) { cb(hit.data); return; }
+  google.script.run
+    .withSuccessHandler(r => {
+      if (!r) { toast('Resposta vazia do servidor. Tente novamente.', 'error'); return; }
+      // MELHORIA: tratamento por código de erro
+      if (r.error) {
+        if (r.code === 'AUTH_EXPIRED') { doLogout(); return; }
+        if (r.code === 'MAINTENANCE') { showMaintenance(r.error); return; }
+        toast(r.error, 'error'); return;
+      }
+      APP.cache[key] = { data: r, ts: Date.now() };
+      cb(r);
+    })
+    .withFailureHandler(e => { toast('Erro de comunicação: ' + (e.message || 'Falha'), 'error'); })
+    .getPageData(APP.token, page, params || {});
+}
+
+// MELHORIA: tela de manutenção
+function showMaintenance(msg) {
+  $('maintenance-msg').textContent = msg;
+  $('maintenanceScreen').classList.remove('hidden');
+  $('appLayout').classList.add('hidden');
+}
+
+// MELHORIA: bustCache com separador correto
+function bustCache(page) {
+  Object.keys(APP.cache).forEach(k => { if (k.startsWith(page + '::')) delete APP.cache[k]; });
+}
+
+// MELHORIA: call() com tratamento de códigos de erro
+function call(fnName, args, onSuccess, onErr, btnId) {
+  if (btnId) { const b = $(btnId); if(b){ b.disabled=true; b._txt=b.textContent; b.textContent='Salvando...'; } }
+  const restore = () => { if (btnId) { const b=$(btnId); if(b){ b.disabled=false; b.textContent=b._txt||b.textContent; } } };
+  google.script.run
+    .withSuccessHandler(r => {
+      restore();
+      if (r && r.error) {
+        if (r.code === 'AUTH_EXPIRED') { doLogout(); return; }
+        if (r.code === 'MAINTENANCE') { showMaintenance(r.error); return; }
+        toast(r.error, 'error'); onErr && onErr(r.error); return;
+      }
+      onSuccess && onSuccess(r);
+    })
+    .withFailureHandler(e => {
+      restore();
+      toast('Erro: ' + (e.message || 'Falha na comunicação'), 'error');
+      onErr && onErr(e.message);
+    })
+    [fnName].apply(google.script.run, args);
+}
+
+function errHtml(msg) {
+  return `<div class="error-state"><div style="font-size:28px;margin-bottom:8px">⚠️</div><div>${msg||'Erro desconhecido'}</div></div>`;
+}
+function loadHtml() {
+  return '<div class="loading-state"><div class="spinner"></div></div>';
+}
+
+// =============================================
+
+// UTILITÁRIOS UI
+// =============================================
+function openModal(id) { $(id).classList.remove('hidden'); }
+function closeModal(id) { $(id).classList.add('hidden'); }
+
+// MELHORIA: modal de confirmação reutilizável (substitui confirm() nativo)
+let _confirmCb = null;
+function confirmar(msg, onConfirm, titulo, btnLabel, btnClass) {
+  _confirmCb = onConfirm;
+  $('confirm-title').textContent = titulo || 'Confirmar ação';
+  $('confirm-msg').textContent = msg;
+  const btn = $('btn-confirm-ok');
+  btn.textContent = btnLabel || 'Confirmar';
+  btn.className = 'btn ' + (btnClass || 'btn-danger');
+  openModal('modal-confirm');
+}
+function _confirmExec() { closeModal('modal-confirm'); if (_confirmCb) { _confirmCb(); _confirmCb = null; } }
+
+document.querySelectorAll('.modal-ov').forEach(el => {
+  el.addEventListener('click', e => { if (e.target === el) el.classList.add('hidden'); });
+});
+
+function toast(msg, type='info') {
+  const c = $('toastContainer');
+  const t = document.createElement('div');
+  t.className = 'toast ' + type;
+  t.textContent = msg;
+  c.appendChild(t);
+  setTimeout(() => t.remove(), 3800);
+}
+
+function statusBadge(s) {
+  const m = { 'Ativa':'b-teal', 'Concluída':'b-success', 'Pausada':'b-warning', 'Cancelada':'b-danger' };
+  return `<span class="badge ${m[s]||'b-muted'}">${s||'—'}</span>`;
+}
+
+function aprovBadge(s) {
+  const m = { 'pendente':'b-warning', 'aprovado':'b-success', 'rejeitado':'b-danger' };
+  return `<span class="badge ${m[s]||'b-muted'}">${s||'—'}</span>`;
+}
+
+function statusLabel(s) { return s || '—'; }
+
+function fmtDate(d) {
+  if (!d || d === '—') return '—';
+  try {
+    // CORREÇÃO: strings YYYY-MM-DD são UTC midnight; adicionar T12:00:00 evita
+    // que fuso UTC-3 (Brasília) mostre o dia anterior
+    const s = String(d);
+    const dt = new Date(s.includes('T') ? s : s + 'T12:00:00');
+    if (isNaN(dt)) return String(d);
+    return dt.toLocaleDateString('pt-BR');
+  } catch(e) { return String(d); }
+}
+
+function fmtDateTime(d) {
+  if (!d) return '—';
+  try { return new Date(d).toLocaleString('pt-BR'); } catch(e) { return String(d); }
+}
+
+function esc(s) { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;').replace(/\n/g,' '); }
+</script>
